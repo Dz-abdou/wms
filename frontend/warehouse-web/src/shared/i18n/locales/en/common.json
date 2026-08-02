@@ -137,7 +137,8 @@
       "sales_order.quantity_unit_invalid": "The quantity or unit of measure is invalid for this product.",
       "sales_order.immutable": "Only draft sales orders can be changed.",
       "sales_order.concurrency_conflict": "This sales order was changed by another user. Refresh it before trying again.",
-      "sales_order.invalid_transition": "This sales order cannot make that status change."
+      "sales_order.invalid_transition": "This sales order cannot make that status change.",
+      "sales_order.allocation_unavailable": "No additional stock is currently available to allocate."
     }
   },
   "products": {
@@ -420,6 +421,8 @@
     "status": {
       "draft": "Draft",
       "submitted": "Submitted",
+      "partiallyAllocated": "Partially allocated",
+      "allocated": "Allocated",
       "partiallyReceived": "Partially received",
       "received": "Received",
       "cancelled": "Cancelled"
@@ -500,6 +503,8 @@
       "lineTotal": "Line total",
       "lineNumber": "#",
       "baseQuantity": "Base quantity",
+      "reservedQuantity": "Reserved",
+      "remainingQuantity": "Remaining",
       "status": "Status",
       "actions": "Actions",
       "lines": "Order lines",
@@ -654,6 +659,9 @@
       "addLine": "Add line",
       "removeLine": "Remove",
       "submit": "Submit",
+      "allocate": "Allocate",
+      "allocateTitle": "Allocate sales order",
+      "allocateDescription": "Reserve the currently available stock for this sales order?",
       "submitTitle": "Submit sales order",
       "submitDescription": "Submit this sales order for the next fulfilment stage?",
       "cancelOrder": "Cancel sales order",
@@ -668,6 +676,7 @@
         "create": "The sales order could not be created.",
         "update": "The sales order could not be updated.",
         "submit": "The sales order could not be submitted.",
+        "allocate": "The sales order could not be allocated.",
         "cancel": "The sales order could not be cancelled."
       }
     }

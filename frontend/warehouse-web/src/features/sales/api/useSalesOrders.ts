@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  allocateSalesOrder,
   cancelSalesOrder,
   createSalesOrder,
   getSalesOrder,
@@ -73,6 +74,13 @@ export function useSubmitSalesOrder(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (version: number) => submitSalesOrder(id, version),
+    onSuccess: (order) => refresh(queryClient, order),
+  });
+}
+export function useAllocateSalesOrder(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (version: number) => allocateSalesOrder(id, version),
     onSuccess: (order) => refresh(queryClient, order),
   });
 }

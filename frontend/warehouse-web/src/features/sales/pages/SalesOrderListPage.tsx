@@ -123,6 +123,11 @@ export function SalesOrderListPage() {
               options={[
                 { value: "Draft", label: t("sales.status.draft") },
                 { value: "Submitted", label: t("sales.status.submitted") },
+                {
+                  value: "PartiallyAllocated",
+                  label: t("sales.status.partiallyAllocated"),
+                },
+                { value: "Allocated", label: t("sales.status.allocated") },
                 { value: "Cancelled", label: t("sales.status.cancelled") },
               ]}
               placeholder={t("sales.orders.status")}

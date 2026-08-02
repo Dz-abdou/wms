@@ -137,7 +137,8 @@
       "sales_order.quantity_unit_invalid": "La quantité ou l’unité de mesure n’est pas valide pour ce produit.",
       "sales_order.immutable": "Seules les commandes clients à l’état brouillon peuvent être modifiées.",
       "sales_order.concurrency_conflict": "Cette commande client a été modifiée par un autre utilisateur. Rechargez-la avant de réessayer.",
-      "sales_order.invalid_transition": "Cette commande client ne peut pas effectuer ce changement de statut."
+      "sales_order.invalid_transition": "Cette commande client ne peut pas effectuer ce changement de statut.",
+      "sales_order.allocation_unavailable": "Aucun stock supplémentaire n’est actuellement disponible pour l’allocation."
     }
   },
   "products": {
@@ -615,6 +616,8 @@
     "status": {
       "draft": "Brouillon",
       "submitted": "Validée",
+      "partiallyAllocated": "Partiellement allouée",
+      "allocated": "Allouée",
       "cancelled": "Annulée"
     },
     "orders": {
@@ -641,6 +644,8 @@
       "unit": "Unité",
       "quantity": "Quantité",
       "baseQuantity": "Quantité de base",
+      "reservedQuantity": "Réservée",
+      "remainingQuantity": "Restante",
       "availableAtWarehouse": "Disponible",
       "reloadAvailability": "Recharger la disponibilité",
       "actions": "Actions",
@@ -656,6 +661,9 @@
       "addLine": "Ajouter une ligne",
       "removeLine": "Supprimer",
       "submit": "Valider",
+      "allocate": "Allouer",
+      "allocateTitle": "Allouer la commande client",
+      "allocateDescription": "Réserver le stock actuellement disponible pour cette commande client ?",
       "submitTitle": "Valider la commande client",
       "submitDescription": "Valider cette commande client pour la prochaine étape d’exécution ?",
       "cancelOrder": "Annuler la commande client",
@@ -670,6 +678,7 @@
         "create": "La commande client n’a pas pu être créée.",
         "update": "La commande client n’a pas pu être modifiée.",
         "submit": "La commande client n’a pas pu être validée.",
+        "allocate": "La commande client n’a pas pu être allouée.",
         "cancel": "La commande client n’a pas pu être annulée."
       }
     }

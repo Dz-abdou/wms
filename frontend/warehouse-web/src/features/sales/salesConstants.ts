@@ -2,6 +2,7 @@ export const salesApiPaths = {
   orders: "/api/sales-orders",
   orderById: (id: string) => `/api/sales-orders/${id}`,
   submit: (id: string) => `/api/sales-orders/${id}/submit`,
+  allocate: (id: string) => `/api/sales-orders/${id}/allocate`,
   cancel: (id: string) => `/api/sales-orders/${id}/cancel`,
   availability: "/api/sales-orders/availability",
 } as const;
