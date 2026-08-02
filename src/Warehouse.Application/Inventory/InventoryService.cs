@@ -10,7 +10,12 @@ using Warehouse.Domain.Products;
 
 namespace Warehouse.Application.Inventory;
 
-public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider timeProvider, ICurrentUser currentUser, IDocumentNumberService documentNumbers)
+public sealed class InventoryService(
+    IWarehouseDbContext dbContext,
+    TimeProvider timeProvider,
+    ICurrentUser currentUser,
+    IDocumentNumberService documentNumbers,
+    InventoryStockService inventoryStock)
 {
     public async Task<InventoryAdjustmentResponse> AdjustAsync(InventoryAdjustmentInput input, CancellationToken cancellationToken)
     {
@@ -32,24 +37,28 @@ public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider
                     var warehouse = await dbContext.Warehouses.SingleOrDefaultAsync(candidate => candidate.Id == line.WarehouseId && candidate.IsActive, token)
                         ?? throw new InventoryWarehouseNotFoundException(line.WarehouseId);
                     if (!product.TryConvertToBaseQuantity(line.UnitOfMeasure, line.Quantity, out var quantityInBaseUnit)) throw new InventoryInvalidUnitOfMeasureException(line.ProductId, line.UnitOfMeasure);
-                    var balance = await dbContext.InventoryBalances.SingleOrDefaultAsync(candidate => candidate.ProductId == line.ProductId && candidate.WarehouseId == line.WarehouseId, token)
-                        ?? InventoryBalance.Create(line.ProductId, line.WarehouseId, timestamp, currentUser.UserId);
-                    if (balance.Id == Guid.Empty) throw new InvalidOperationException();
-                    if (!dbContext.InventoryBalances.Local.Contains(balance)) dbContext.InventoryBalances.Add(balance);
-                    var delta = line.Direction == InventoryAdjustmentDirection.Increase ? quantityInBaseUnit : -quantityInBaseUnit;
-                    if (delta < 0m && balance.Quantity < -delta)
-                    {
-                        throw new InsufficientInventoryException(
-                            lineIndex,
+                    var balance = line.Direction == InventoryAdjustmentDirection.Increase
+                        ? await inventoryStock.ReceiveAsync(
                             line.ProductId,
                             line.WarehouseId,
-                            balance.Quantity,
-                            product.BaseUnitOfMeasure,
-                            warehouse.Code,
-                            warehouse.Name);
-                    }
+                            quantityInBaseUnit,
+                            timestamp,
+                            currentUser.UserId,
+                            token)
+                        : await inventoryStock.IssueAsync(
+                            new InventoryStockIssueRequest(
+                                lineIndex,
+                                line.ProductId,
+                                line.WarehouseId,
+                                quantityInBaseUnit,
+                                product.BaseUnitOfMeasure,
+                                warehouse.Code,
+                                warehouse.Name,
+                                timestamp,
+                                currentUser.UserId),
+                            token);
+                    var delta = line.Direction == InventoryAdjustmentDirection.Increase ? quantityInBaseUnit : -quantityInBaseUnit;
                     var quantityDeltaInUnit = line.Direction == InventoryAdjustmentDirection.Increase ? line.Quantity : -line.Quantity;
-                    balance.ApplyAdjustment(delta, timestamp, currentUser.UserId);
                     dbContext.InventoryMovements.Add(InventoryMovement.CreateManualAdjustment(
                         line.ProductId,
                         line.WarehouseId,
@@ -180,41 +189,38 @@ public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider
                         throw new InventoryInvalidUnitOfMeasureException(product.Id, inputLine.UnitOfMeasure);
                     }
 
-                    var sourceBalance = await dbContext.InventoryBalances.SingleOrDefaultAsync(balance =>
-                        balance.ProductId == product.Id && balance.WarehouseId == sourceWarehouse.Id, token);
-                    var sourceQuantity = sourceBalance?.Quantity ?? 0m;
-                    var sourceVersion = sourceBalance?.Version ?? 0;
-                    if (sourceQuantity != inputLine.SourceQuantityInBase ||
-                        sourceVersion != inputLine.SourceBalanceVersion)
+                    var sourcePosition = await inventoryStock.GetPositionAsync(
+                        product.Id,
+                        sourceWarehouse.Id,
+                        token);
+                    if (sourcePosition.AvailableQuantity != inputLine.SourceQuantityInBase ||
+                        sourcePosition.BalanceVersion != inputLine.SourceBalanceVersion)
                     {
                         throw new InventoryTransferStaleBalanceException(
                             lineIndex,
-                            sourceQuantity,
+                            sourcePosition.AvailableQuantity,
                             product.BaseUnitOfMeasure,
                             $"{sourceWarehouse.Code} — {sourceWarehouse.Name}");
                     }
-                    if (sourceBalance is null || sourceQuantity < quantityInBaseUnit)
-                    {
-                        throw new InsufficientInventoryException(
+                    var sourceBalance = await inventoryStock.IssueAsync(
+                        new InventoryStockIssueRequest(
                             lineIndex,
                             product.Id,
                             sourceWarehouse.Id,
-                            sourceBalance?.Quantity ?? 0m,
+                            quantityInBaseUnit,
                             product.BaseUnitOfMeasure,
                             sourceWarehouse.Code,
-                            sourceWarehouse.Name);
-                    }
-
-                    var destinationBalance = await dbContext.InventoryBalances.SingleOrDefaultAsync(balance =>
-                        balance.ProductId == product.Id && balance.WarehouseId == destinationWarehouse.Id, token)
-                        ?? InventoryBalance.Create(product.Id, destinationWarehouse.Id, now, currentUser.UserId);
-                    if (!dbContext.InventoryBalances.Local.Contains(destinationBalance))
-                    {
-                        dbContext.InventoryBalances.Add(destinationBalance);
-                    }
-
-                    sourceBalance.ApplyAdjustment(-quantityInBaseUnit, now, currentUser.UserId);
-                    destinationBalance.ApplyAdjustment(quantityInBaseUnit, now, currentUser.UserId);
+                            sourceWarehouse.Name,
+                            now,
+                            currentUser.UserId),
+                        token);
+                    var destinationBalance = await inventoryStock.ReceiveAsync(
+                        product.Id,
+                        destinationWarehouse.Id,
+                        quantityInBaseUnit,
+                        now,
+                        currentUser.UserId,
+                        token);
                     var transferLine = InventoryTransferLine.Create(
                         transfer.Id,
                         lineIndex + 1,
@@ -300,15 +306,16 @@ public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider
         var product = await dbContext.Products.AsNoTracking().SingleOrDefaultAsync(
             candidate => candidate.Id == query.ProductId && candidate.IsActive,
             cancellationToken) ?? throw new InventoryProductNotFoundException(query.ProductId);
-        var balance = await dbContext.InventoryBalances.AsNoTracking().SingleOrDefaultAsync(
-            candidate => candidate.ProductId == product.Id && candidate.WarehouseId == query.SourceWarehouseId,
+        var position = await inventoryStock.GetPositionAsync(
+            product.Id,
+            query.SourceWarehouseId,
             cancellationToken);
 
         return new InventoryTransferCandidateResponse(
             product.Id,
             product.BaseUnitOfMeasure,
-            balance?.Quantity ?? 0m,
-            balance?.Version ?? 0);
+            position.AvailableQuantity,
+            position.BalanceVersion);
     }
 
     public async Task<PagedResult<InventoryTransferListItemResponse>> GetTransfersAsync(
@@ -471,7 +478,19 @@ public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider
         var balances = from balance in dbContext.InventoryBalances.AsNoTracking()
                        join product in dbContext.Products.AsNoTracking() on balance.ProductId equals product.Id
                        join warehouse in dbContext.Warehouses.AsNoTracking() on balance.WarehouseId equals warehouse.Id
-                       select new { balance, product, warehouse };
+                       select new
+                       {
+                           balance,
+                           product,
+                           warehouse,
+                           ReservedQuantity = dbContext.InventoryReservations.AsNoTracking()
+                               .Where(reservation =>
+                                   reservation.ProductId == balance.ProductId &&
+                                   reservation.WarehouseId == balance.WarehouseId &&
+                                   reservation.Status == InventoryReservationStatus.Active)
+                               .Select(reservation => (decimal?)reservation.QuantityInBaseUnit)
+                               .Sum() ?? 0m
+                       };
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
@@ -511,6 +530,10 @@ public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider
                 item.warehouse.Code,
                 item.warehouse.Name,
                 item.balance.Quantity,
+                item.ReservedQuantity,
+                item.balance.Quantity > item.ReservedQuantity
+                    ? item.balance.Quantity - item.ReservedQuantity
+                    : 0m,
                 item.product.BaseUnitOfMeasure,
                 item.balance.UpdatedAtUtc))
             .ToListAsync(cancellationToken);
@@ -598,13 +621,26 @@ public sealed class InventoryService(IWarehouseDbContext dbContext, TimeProvider
                     var variance = line.VarianceQuantityInBase;
                     if (variance != 0m)
                     {
-                        var balance = existingBalance ?? InventoryBalance.Create(product.Id, warehouse.Id, now, currentUser.UserId);
-                        if (existingBalance is null)
-                        {
-                            dbContext.InventoryBalances.Add(balance);
-                        }
-
-                        balance.ApplyAdjustment(variance, now, currentUser.UserId);
+                        var balance = variance > 0m
+                            ? await inventoryStock.ReceiveAsync(
+                                product.Id,
+                                warehouse.Id,
+                                variance,
+                                now,
+                                currentUser.UserId,
+                                token)
+                            : await inventoryStock.IssueAsync(
+                                new InventoryStockIssueRequest(
+                                    lineIndex,
+                                    product.Id,
+                                    warehouse.Id,
+                                    -variance,
+                                    product.BaseUnitOfMeasure,
+                                    warehouse.Code,
+                                    warehouse.Name,
+                                    now,
+                                    currentUser.UserId),
+                                token);
                         var movement = InventoryMovement.CreateCycleCount(
                             count.Id,
                             product.Id,

@@ -73,6 +73,8 @@ export type InventoryOverviewItem = {
   warehouseCode: string;
   warehouseName: string;
   quantity: number;
+  reservedQuantity: number;
+  availableQuantity: number;
   baseUnitOfMeasure: string;
   updatedAtUtc: string;
 };

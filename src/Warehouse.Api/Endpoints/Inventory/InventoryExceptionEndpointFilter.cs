@@ -47,7 +47,14 @@ public sealed class InventoryExceptionEndpointFilter : IEndpointFilter
                     ["errorParameters"] = new Dictionary<string, object?[]>
                     {
                         [exception.PropertyName] =
-                        [new { exception.AvailableQuantity, exception.BaseUnitOfMeasure, exception.Warehouse }]
+                        [new
+                        {
+                            exception.OnHandQuantity,
+                            exception.ReservedQuantity,
+                            exception.AvailableQuantity,
+                            exception.BaseUnitOfMeasure,
+                            exception.Warehouse
+                        }]
                     }
                 });
         }

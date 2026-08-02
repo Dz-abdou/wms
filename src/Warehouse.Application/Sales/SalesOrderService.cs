@@ -5,6 +5,7 @@ using Warehouse.Application.Common.Models;
 using Warehouse.Application.Common.Numbering;
 using Warehouse.Application.Common.Pagination;
 using Warehouse.Application.Common.Persistence;
+using Warehouse.Application.Inventory;
 using Warehouse.Domain.Customers;
 using Warehouse.Domain.Inventory;
 using Warehouse.Domain.Numbering;
@@ -13,7 +14,12 @@ using WarehouseEntity = Warehouse.Domain.Warehouses.Warehouse;
 
 namespace Warehouse.Application.Sales;
 
-public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvider timeProvider, ICurrentUser currentUser, IDocumentNumberService documentNumbers)
+public sealed class SalesOrderService(
+    IWarehouseDbContext dbContext,
+    TimeProvider timeProvider,
+    ICurrentUser currentUser,
+    IDocumentNumberService documentNumbers,
+    InventoryStockService inventoryStock)
 {
     public async Task<PagedResult<SalesOrderResponse>> GetListAsync(SalesOrderListQuery query, CancellationToken cancellationToken)
     {
@@ -46,19 +52,15 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
             .Where(product => productIds.Contains(product.Id) && product.IsActive)
             .Select(product => new { product.Id, product.BaseUnitOfMeasure })
             .ToListAsync(cancellationToken);
-        var quantities = await dbContext.InventoryBalances.AsNoTracking()
-            .Where(balance => balance.WarehouseId == query.FulfillmentWarehouseId && productIds.Contains(balance.ProductId))
-            .ToDictionaryAsync(balance => balance.ProductId, balance => balance.Quantity, cancellationToken);
-        var reserved = await dbContext.InventoryReservations.AsNoTracking()
-            .Where(reservation => reservation.WarehouseId == query.FulfillmentWarehouseId && productIds.Contains(reservation.ProductId) && reservation.Status == InventoryReservationStatus.Active)
-            .GroupBy(reservation => reservation.ProductId)
-            .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => item.QuantityInBaseUnit) })
-            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity, cancellationToken);
+        var positions = await inventoryStock.GetPositionsAsync(
+            query.FulfillmentWarehouseId,
+            productIds,
+            cancellationToken);
 
         return products.Select(product => new SalesOrderAvailabilityResponse(
             product.Id,
             product.BaseUnitOfMeasure,
-            Math.Max(0m, quantities.GetValueOrDefault(product.Id) - reserved.GetValueOrDefault(product.Id)))).ToList();
+            positions.GetValueOrDefault(product.Id)?.AvailableQuantity ?? 0m)).ToList();
     }
 
     public async Task<SalesOrderResponse> CreateAsync(SalesOrderInput input, CancellationToken cancellationToken)

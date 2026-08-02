@@ -10,7 +10,7 @@ This is the business-design companion to [the implementation roadmap](ROADMAP.md
 
 Before an agent implements a phase, it must compare the relevant priority below with the current code and create or refresh the matching `docs/features/` specification. That specification records the approved vertical-slice boundary, exclusions, API contract, acceptance criteria, and tests. If this plan and a current feature specification differ, the conflict must be made explicit and resolved before code changes.
 
-**Current next business priority:** Purchase Order Hardening, Goods Receipts, Priority 4 Inventory Control Operations, master-detail detail normalization, Customer management, the shared Identifier and Document Numbering Foundation, and Sales Order capture are complete. Sales-Order Allocation is now being delivered: atomic warehouse reservations, reservation-aware availability, partial allocation, and release on cancellation. Picking and shipment remain separate following slices. Priority 5 master-data additions remain demand-driven and are not a prerequisite for this slice.
+**Current next business priority:** Purchase Order Hardening, Goods Receipts, Priority 4 Inventory Control Operations, master-detail detail normalization, Customer management, the shared Identifier and Document Numbering Foundation, and Sales Order capture are complete. Sales-Order Allocation is now being delivered: atomic warehouse reservations, reservation-aware availability, partial allocation, release on cancellation, and a shared Receive/Issue guardrail for all physical stock changes. Picking and shipment remain separate following slices. Priority 5 master-data additions remain demand-driven and are not a prerequisite for this slice.
 
 ## Guiding Decisions
 
@@ -263,13 +263,21 @@ Manual adjustment must evolve into an adjustment document: shared reason/referen
 
 ### Screens
 
-- Inventory overview: product, warehouse, on-hand quantity, last movement, and later available/reserved quantity
+- Inventory overview: product, warehouse, on-hand quantity, reserved quantity, available quantity, and last movement. Available quantity is derived as on hand minus active reservations; do not persist a second mutable available-balance column.
 - Movement history: a dedicated read-only investigation screen with product/warehouse filters, movement type, quantity delta, balance after, timestamp, and later source document/reference filters. Do not combine it with a stock-changing form.
 - Manual adjustments: a dedicated adjustment-document screen with its own header and editable line table. On success, take the user to the relevant filtered movement history (or later the adjustment detail), rather than embedding the history in the form.
 - Server-side search by SKU/name and warehouse
 - Filters for low stock, warehouse, category, and active status
 - Cycle-count workflow rather than only positive/negative manual adjustments
 - Inter-warehouse transfer workflow with matched transfer-out and transfer-in movements
+
+### Inventory Availability and Physical Stock Operations
+
+- InventoryBalance.Quantity is the physical **on-hand** quantity. It is the only persisted stock balance.
+- **Reserved** quantity is the sum of active reservations for the same product and warehouse. **Available** quantity is max(0, on hand - reserved).
+- Provide one shared **Receive** operation for every physical increase and one shared **Issue** operation for every physical decrease. Goods receipts, positive adjustments, transfer-in, and positive count variances receive stock. Negative adjustments, transfer-out, negative count variances, and future shipment confirmation issue stock.
+- A physical issue must validate against available quantity, not only on-hand quantity, and return an exact line-level inventory.insufficient_stock validation error with on-hand, reserved, available, unit, and warehouse context.
+- New inventory-changing features must use the shared Receive/Issue operations; they must not mutate InventoryBalance directly. The operation must participate in the caller's transaction and preserve balance optimistic concurrency.
 
 ## Priority 5 — Master Data Expansion
 
@@ -334,7 +342,7 @@ Sales-order create/edit uses a header form and editable line table. Each line sh
 - The first release can create one pick task per sales-order line. Later versions can group tasks into pick waves, zones, routes, or batches.
 - `Shipment` records number, warehouse, customer/address snapshot, carrier/service, tracking number, shipped timestamp, packed/shipped-by users, and status.
 - `ShipmentLine` records the sales-order line, picked/shipped quantity, source reservation/allocation, and any short-ship reason.
-- Confirming a shipment writes inventory movements in the same transaction, releases the matching reservation, and advances the sales-order state. A cancelled shipment must never remove stock.
+- Confirming a shipment uses the shared Issue operation, writes inventory movements in the same transaction, releases the matching reservation, and advances the sales-order state. A cancelled shipment must never remove stock.
 
 ## Priority 7 — Operational Support and Governance
 

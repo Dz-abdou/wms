@@ -64,6 +64,8 @@ public sealed record InventoryOverviewItemResponse(
     string WarehouseCode,
     string WarehouseName,
     decimal Quantity,
+    decimal ReservedQuantity,
+    decimal AvailableQuantity,
     string BaseUnitOfMeasure,
     DateTime UpdatedAtUtc);
 

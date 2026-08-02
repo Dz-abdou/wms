@@ -1,6 +1,10 @@
+using System.Net;
 using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Warehouse.Application.Common.Errors;
+using Warehouse.Application.Common.Models;
+using Warehouse.Application.Inventory;
 using Warehouse.Application.Sales;
 using Warehouse.Domain.Currencies;
 using Warehouse.Domain.Customers;
@@ -50,6 +54,56 @@ public sealed class SalesOrderAllocationEndpointTests(ProductApiFixture fixture)
         Assert.False(await finalDb.InventoryMovements.AnyAsync(item => item.ProductId == source.ProductId));
     }
 
+    [Fact]
+    public async Task Outbound_adjustment_cannot_consume_stock_reserved_for_a_sales_order()
+    {
+        var source = await SeedAsync(5m);
+        var created = await CreateOrderAsync(source, 5m);
+        var submitted = await PatchVersionAsync(created.Id, "submit", created.Version);
+        await PatchVersionAsync(submitted.Id, "allocate", submitted.Version);
+
+        var adjustmentResponse = await fixture.Client.PostAsJsonAsync("/api/inventory/adjustments", new
+        {
+            reason = InventoryAdjustmentReason.StockCorrection,
+            lines = new[]
+            {
+                new
+                {
+                    productId = source.ProductId,
+                    warehouseId = source.WarehouseId,
+                    quantity = 5m,
+                    direction = InventoryAdjustmentDirection.Decrease,
+                    unitOfMeasure = "EA"
+                }
+            }
+        });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, adjustmentResponse.StatusCode);
+        var problem = await adjustmentResponse.Content.ReadFromJsonAsync<InventoryValidationProblem>();
+        Assert.NotNull(problem);
+        Assert.Equal(ApiErrorCodes.InventoryInsufficientStock, problem.Code);
+        Assert.Equal(
+            ApiErrorCodes.InventoryInsufficientStock,
+            Assert.Single(problem.ErrorCodes!["Lines[0].Quantity"]));
+
+        var overview = await fixture.Client.GetFromJsonAsync<PagedResult<InventoryOverviewItemResponse>>(
+            $"/api/inventory/overview?warehouseId={source.WarehouseId}");
+        var overviewItem = Assert.Single(overview!.Items.Where(item => item.ProductId == source.ProductId));
+        Assert.Equal(5m, overviewItem.Quantity);
+        Assert.Equal(5m, overviewItem.ReservedQuantity);
+        Assert.Equal(0m, overviewItem.AvailableQuantity);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WarehouseDbContext>();
+        Assert.Equal(
+            5m,
+            await db.InventoryBalances
+                .Where(item => item.ProductId == source.ProductId && item.WarehouseId == source.WarehouseId)
+                .Select(item => item.Quantity)
+                .SingleAsync());
+        Assert.False(await db.InventoryMovements.AnyAsync(item => item.ProductId == source.ProductId));
+    }
+
     private async Task<SeededSalesSource> SeedAsync(decimal onHandQuantity)
     {
         using var scope = fixture.Factory.Services.CreateScope();
@@ -92,4 +146,8 @@ public sealed class SalesOrderAllocationEndpointTests(ProductApiFixture fixture)
     }
 
     private sealed record SeededSalesSource(Guid CustomerId, Guid AddressId, Guid WarehouseId, Guid ProductId, string CurrencyCode);
+
+    private sealed record InventoryValidationProblem(
+        string? Code,
+        Dictionary<string, string[]>? ErrorCodes);
 }
