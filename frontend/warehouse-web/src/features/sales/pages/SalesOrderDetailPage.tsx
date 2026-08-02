@@ -23,6 +23,7 @@ import { useReturnDestination } from "../../../shared/navigation/returnNavigatio
 import {
   useAllocateSalesOrder,
   useCancelSalesOrder,
+  useDeallocateSalesOrder,
   useSalesOrder,
   useSubmitSalesOrder,
 } from "../api/useSalesOrders";
@@ -39,6 +40,7 @@ export function SalesOrderDetailPage() {
   const orderQuery = useSalesOrder(id);
   const submit = useSubmitSalesOrder(id ?? "");
   const allocate = useAllocateSalesOrder(id ?? "");
+  const deallocate = useDeallocateSalesOrder(id ?? "");
   const cancel = useCancelSalesOrder(id ?? "");
   const { returnTo } = useReturnDestination(salesRoutes.orders);
   if (orderQuery.isLoading)
@@ -138,6 +140,21 @@ export function SalesOrderDetailPage() {
                 </Button>
               </Popconfirm>
             ) : null}
+            {order.status === "PartiallyAllocated" ||
+            order.status === "Allocated" ? (
+              <Popconfirm
+                cancelText={t("ui.cancel")}
+                description={t("sales.orders.deallocateDescription")}
+                okButtonProps={{ danger: true }}
+                okText={t("sales.orders.deallocate")}
+                onConfirm={() => deallocate.mutateAsync(order.version)}
+                title={t("sales.orders.deallocateTitle")}
+              >
+                <Button danger loading={deallocate.isPending} type="default">
+                  {t("sales.orders.deallocate")}
+                </Button>
+              </Popconfirm>
+            ) : null}
             <Popconfirm
               cancelText={t("ui.cancel")}
               okText={t("sales.orders.cancelOrder")}
@@ -155,17 +172,19 @@ export function SalesOrderDetailPage() {
       backTo={returnTo}
       title={order.number}
     >
-      {submit.error || allocate.error || cancel.error ? (
+      {submit.error || allocate.error || deallocate.error || cancel.error ? (
         <Alert
           className="page-alert"
           message={getErrorMessage(
             t,
-            submit.error ?? allocate.error ?? cancel.error,
+            submit.error ?? allocate.error ?? deallocate.error ?? cancel.error,
             submit.error
               ? "sales.orders.errors.submit"
               : allocate.error
                 ? "sales.orders.errors.allocate"
-                : "sales.orders.errors.cancel",
+                : deallocate.error
+                  ? "sales.orders.errors.deallocate"
+                  : "sales.orders.errors.cancel",
           )}
           showIcon
           type="error"

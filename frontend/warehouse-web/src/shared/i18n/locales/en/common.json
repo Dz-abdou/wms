@@ -25,6 +25,7 @@
     "goodsReceipts": "Goods receipts",
     "inventory": "Inventory",
     "inventoryOverview": "Inventory overview",
+    "allocations": "Allocations",
     "movementHistory": "Movement history",
     "adjustments": "Adjustments",
     "cycleCounts": "Cycle counts",
@@ -660,6 +661,9 @@
       "removeLine": "Remove",
       "submit": "Submit",
       "allocate": "Allocate",
+      "deallocate": "Release allocation",
+      "deallocateTitle": "Release sales-order allocation",
+      "deallocateDescription": "Release all reserved stock for this sales order and return it to Submitted?",
       "allocateTitle": "Allocate sales order",
       "allocateDescription": "Reserve the currently available stock for this sales order?",
       "submitTitle": "Submit sales order",
@@ -677,6 +681,7 @@
         "update": "The sales order could not be updated.",
         "submit": "The sales order could not be submitted.",
         "allocate": "The sales order could not be allocated.",
+        "deallocate": "The sales-order allocation could not be released.",
         "cancel": "The sales order could not be cancelled."
       }
     }
@@ -745,7 +750,27 @@
     "subtitle": "Apply a manual stock adjustment and review the resulting movement history.",
     "adjustTitle": "Manual adjustment",
     "overviewTitle": "Inventory overview",
-    "overviewSubtitle": "Review on-hand, reserved, and available stock by product and warehouse.",
+    "overviewSubtitle": "Review on-hand, allocated, and available stock by product and warehouse.",
+    "allocations": {
+      "title": "Allocations",
+      "subtitle": "Review active stock allocations and the business documents that created them.",
+      "loading": "Loading allocations…",
+      "empty": "No active stock allocations exist.",
+      "table": {
+        "warehouse": "Warehouse",
+        "product": "Product",
+        "allocatedQuantity": "Allocated quantity",
+        "customer": "Customer",
+        "businessObject": "Business object",
+        "allocatedAt": "Allocated at"
+      },
+      "businessObjects": {
+        "SalesOrder": "Sales order"
+      },
+      "errors": {
+        "load": "Stock allocations could not be loaded."
+      }
+    },
     "adjustmentsTitle": "Adjustments",
     "adjustmentsSubtitle": "Review posted adjustment documents or create a new one.",
     "adjustmentDetailTitle": "Inventory adjustment",
@@ -808,7 +833,7 @@
       "lines": "Lines",
       "delta": "Change",
       "onHand": "On hand",
-      "reserved": "Reserved",
+      "reserved": "Allocated",
       "available": "Available",
       "status": "Status",
       "balanceAfter": "Balance after",

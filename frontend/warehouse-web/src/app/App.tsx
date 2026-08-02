@@ -47,6 +47,7 @@ import { InventoryAdjustmentDetailPage } from "../features/inventory/pages/Inven
 import { InventoryAdjustmentListPage } from "../features/inventory/pages/InventoryAdjustmentListPage";
 import { InventoryMovementHistoryPage } from "../features/inventory/pages/InventoryMovementHistoryPage";
 import { InventoryOverviewPage } from "../features/inventory/pages/InventoryOverviewPage";
+import { InventoryAllocationListPage } from "../features/inventory/pages/InventoryAllocationListPage";
 import { CycleCountPage } from "../features/inventory/pages/CycleCountPage";
 import { CycleCountListPage } from "../features/inventory/pages/CycleCountListPage";
 import { CycleCountDetailPage } from "../features/inventory/pages/CycleCountDetailPage";
@@ -133,6 +134,10 @@ export function App() {
                     <Route
                       path={inventoryRoutes.overviewPattern}
                       element={<InventoryOverviewPage />}
+                    />
+                    <Route
+                      path={inventoryRoutes.allocationsPattern}
+                      element={<InventoryAllocationListPage />}
                     />
                     <Route
                       path={inventoryRoutes.movementHistoryPattern}

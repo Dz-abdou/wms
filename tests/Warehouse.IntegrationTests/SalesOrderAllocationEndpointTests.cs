@@ -104,6 +104,50 @@ public sealed class SalesOrderAllocationEndpointTests(ProductApiFixture fixture)
         Assert.False(await db.InventoryMovements.AnyAsync(item => item.ProductId == source.ProductId));
     }
 
+    [Fact]
+    public async Task Allocation_consultation_lists_active_reservations_and_deallocation_releases_them()
+    {
+        var source = await SeedAsync(5m);
+        var created = await CreateOrderAsync(source, 5m);
+        var submitted = await PatchVersionAsync(created.Id, "submit", created.Version);
+        var allocated = await PatchVersionAsync(submitted.Id, "allocate", submitted.Version);
+
+        var allocations = await fixture.Client.GetFromJsonAsync<PagedResult<InventoryAllocationListItemResponse>>(
+            $"/api/inventory/allocations?page=1&pageSize=20&warehouseId={source.WarehouseId}");
+        var allocation = Assert.Single(allocations!.Items);
+        Assert.Equal(source.ProductId, allocation.ProductId);
+        Assert.Equal(source.WarehouseId, allocation.WarehouseId);
+        Assert.Equal(5m, allocation.AllocatedQuantityInBase);
+        Assert.Equal("EA", allocation.BaseUnitOfMeasure);
+        Assert.Equal(created.CustomerId, allocation.CustomerId);
+        Assert.Equal("SalesOrder", allocation.BusinessObjectType);
+        Assert.Equal(allocated.Id, allocation.BusinessObjectId);
+        Assert.Equal(allocated.Number, allocation.BusinessObjectCode);
+
+        var deallocationResponse = await fixture.Client.PatchAsJsonAsync(
+            $"/api/sales-orders/{allocated.Id}/deallocate",
+            new { version = allocated.Version });
+        deallocationResponse.EnsureSuccessStatusCode();
+        var deallocated = await deallocationResponse.Content.ReadFromJsonAsync<SalesOrderResponse>();
+        Assert.NotNull(deallocated);
+        Assert.Equal(Warehouse.Domain.Sales.SalesOrderStatus.Submitted, deallocated.Status);
+        Assert.Equal(0m, Assert.Single(deallocated.Lines).ReservedQuantityInBase);
+
+        var allocationsAfterRelease = await fixture.Client.GetFromJsonAsync<PagedResult<InventoryAllocationListItemResponse>>(
+            $"/api/inventory/allocations?page=1&pageSize=20&warehouseId={source.WarehouseId}");
+        Assert.Empty(allocationsAfterRelease!.Items);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WarehouseDbContext>();
+        Assert.Equal(
+            InventoryReservationStatus.Released,
+            await db.InventoryReservations
+                .Where(item => item.SalesOrderId == allocated.Id)
+                .Select(item => item.Status)
+                .SingleAsync());
+        Assert.False(await db.InventoryMovements.AnyAsync(item => item.ProductId == source.ProductId));
+    }
+
     private async Task<SeededSalesSource> SeedAsync(decimal onHandQuantity)
     {
         using var scope = fixture.Factory.Services.CreateScope();

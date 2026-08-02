@@ -162,6 +162,40 @@ export type PagedInventoryOverview = {
   totalCount: number;
 };
 
+export type InventoryAllocationListQuery = {
+  page: number;
+  pageSize: number;
+  warehouseId?: string;
+  productId?: string;
+  customerId?: string;
+};
+
+export type InventoryAllocation = {
+  reservationId: string;
+  productId: string;
+  productSku: string;
+  productName: string;
+  warehouseId: string;
+  warehouseCode: string;
+  warehouseName: string;
+  allocatedQuantityInBase: number;
+  baseUnitOfMeasure: string;
+  customerId: string;
+  customerCode: string;
+  customerName: string;
+  businessObjectType: "SalesOrder";
+  businessObjectId: string;
+  businessObjectCode: string;
+  allocatedAtUtc: string;
+};
+
+export type PagedInventoryAllocations = {
+  items: InventoryAllocation[];
+  page: number;
+  pageSize: number;
+  totalCount: number;
+};
+
 export type CycleCountLineInput = {
   productId: string;
   systemQuantityInBase: number;

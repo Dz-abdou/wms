@@ -541,6 +541,63 @@ public sealed class InventoryService(
         return new PagedResult<InventoryOverviewItemResponse>(items, query.Page, query.PageSize, totalCount);
     }
 
+    public async Task<PagedResult<InventoryAllocationListItemResponse>> GetAllocationsAsync(
+        InventoryAllocationListQuery query,
+        CancellationToken cancellationToken)
+    {
+        var allocations = from reservation in dbContext.InventoryReservations.AsNoTracking()
+                          join product in dbContext.Products.AsNoTracking() on reservation.ProductId equals product.Id
+                          join warehouse in dbContext.Warehouses.AsNoTracking() on reservation.WarehouseId equals warehouse.Id
+                          join salesOrder in dbContext.SalesOrders.AsNoTracking() on reservation.SalesOrderId equals salesOrder.Id
+                          where reservation.Status == InventoryReservationStatus.Active
+                          select new { reservation, product, warehouse, salesOrder };
+
+        if (query.WarehouseId is { } warehouseId)
+        {
+            allocations = allocations.Where(item => item.warehouse.Id == warehouseId);
+        }
+        if (query.ProductId is { } productId)
+        {
+            allocations = allocations.Where(item => item.product.Id == productId);
+        }
+        if (query.CustomerId is { } customerId)
+        {
+            allocations = allocations.Where(item => item.salesOrder.CustomerId == customerId);
+        }
+
+        var totalCount = await allocations.CountAsync(cancellationToken);
+        var items = await allocations
+            .OrderBy(item => item.warehouse.Code)
+            .ThenBy(item => item.product.Sku)
+            .ThenBy(item => item.salesOrder.Number)
+            .Skip((query.Page - PaginationConstants.DefaultPage) * query.PageSize)
+            .Take(query.PageSize)
+            .Select(item => new InventoryAllocationListItemResponse(
+                item.reservation.Id,
+                item.product.Id,
+                item.product.Sku,
+                item.product.Name,
+                item.warehouse.Id,
+                item.warehouse.Code,
+                item.warehouse.Name,
+                item.reservation.QuantityInBaseUnit,
+                item.product.BaseUnitOfMeasure,
+                item.salesOrder.CustomerId,
+                item.salesOrder.CustomerCode,
+                item.salesOrder.CustomerName,
+                "SalesOrder",
+                item.salesOrder.Id,
+                item.salesOrder.Number,
+                item.reservation.AllocatedAtUtc))
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<InventoryAllocationListItemResponse>(
+            items,
+            query.Page,
+            query.PageSize,
+            totalCount);
+    }
+
     public async Task<CycleCountCandidateResponse> GetCycleCountCandidateAsync(
         CycleCountCandidateQuery query,
         CancellationToken cancellationToken)

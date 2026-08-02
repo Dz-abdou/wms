@@ -110,6 +110,10 @@ public sealed class InventoryOverviewQueryValidator : PagedRequestValidator<Inve
     }
 }
 
+public sealed class InventoryAllocationListQueryValidator : PagedRequestValidator<InventoryAllocationListQuery>
+{
+}
+
 public sealed class CycleCountInputValidator : AbstractValidator<CycleCountInput>
 {
     public CycleCountInputValidator()

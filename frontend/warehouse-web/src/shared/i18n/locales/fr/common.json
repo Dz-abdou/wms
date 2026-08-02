@@ -25,6 +25,7 @@
     "goodsReceipts": "Réceptions de marchandises",
     "inventory": "Stock",
     "inventoryOverview": "Vue d’ensemble du stock",
+    "allocations": "Allocations",
     "movementHistory": "Historique des mouvements",
     "adjustments": "Ajustements",
     "cycleCounts": "Inventaires tournants",
@@ -662,6 +663,9 @@
       "removeLine": "Supprimer",
       "submit": "Valider",
       "allocate": "Allouer",
+      "deallocate": "Libérer l’allocation",
+      "deallocateTitle": "Libérer l’allocation de la commande client",
+      "deallocateDescription": "Libérer tout le stock réservé pour cette commande client et la remettre au statut Soumise ?",
       "allocateTitle": "Allouer la commande client",
       "allocateDescription": "Réserver le stock actuellement disponible pour cette commande client ?",
       "submitTitle": "Valider la commande client",
@@ -679,6 +683,7 @@
         "update": "La commande client n’a pas pu être modifiée.",
         "submit": "La commande client n’a pas pu être validée.",
         "allocate": "La commande client n’a pas pu être allouée.",
+        "deallocate": "L’allocation de la commande client n’a pas pu être libérée.",
         "cancel": "La commande client n’a pas pu être annulée."
       }
     }
@@ -747,7 +752,27 @@
     "subtitle": "Effectuez un ajustement manuel et consultez l’historique des mouvements.",
     "adjustTitle": "Ajustement manuel",
     "overviewTitle": "Vue d’ensemble du stock",
-    "overviewSubtitle": "Consultez le stock physique, réservé et disponible par produit et entrepôt.",
+    "overviewSubtitle": "Consultez le stock physique, alloué et disponible par produit et entrepôt.",
+    "allocations": {
+      "title": "Allocations",
+      "subtitle": "Consultez les allocations de stock actives et les documents qui les ont créées.",
+      "loading": "Chargement des allocations…",
+      "empty": "Aucune allocation de stock active n’existe.",
+      "table": {
+        "warehouse": "Entrepôt",
+        "product": "Produit",
+        "allocatedQuantity": "Quantité allouée",
+        "customer": "Client",
+        "businessObject": "Objet métier",
+        "allocatedAt": "Alloué le"
+      },
+      "businessObjects": {
+        "SalesOrder": "Commande client"
+      },
+      "errors": {
+        "load": "Les allocations de stock n’ont pas pu être chargées."
+      }
+    },
     "adjustmentsTitle": "Ajustements",
     "adjustmentsSubtitle": "Consultez les documents d’ajustement validés ou créez-en un nouveau.",
     "adjustmentDetailTitle": "Ajustement de stock",
@@ -810,7 +835,7 @@
       "lines": "Lignes",
       "delta": "Variation",
       "onHand": "Stock physique",
-      "reserved": "Réservé",
+      "reserved": "Alloué",
       "available": "Disponible",
       "status": "Statut",
       "balanceAfter": "Stock après mouvement",

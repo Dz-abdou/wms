@@ -337,8 +337,10 @@ Sales-order create/edit uses a header form and editable line table. Each line sh
 
 ### Reservation, Picking, and Shipment
 
-- `InventoryReservation` must record product, warehouse, sales-order line, quantity in base unit, status, expiry/release reason, and allocation policy used.
+- InventoryReservation must record product, warehouse, sales-order line, quantity in base unit, status, expiry/release reason, and allocation policy used.
 - Available stock is `on hand - active reservations`; reservations must be atomic so two orders cannot allocate the same stock.
+- Provide an allocation consultation page for active reservations. It shows warehouse, product, allocated quantity/UoM, customer, business-object type, and clickable business-object code. The page is intentionally source-document oriented so later purchase, production, or transfer allocations can appear there.
+- A controlled Release allocation action may release active sales-order reservations before picking/shipment. It returns the sales order to Submitted, records an audit/status-history reason, updates balance concurrency, and does not change on-hand stock or write an inventory movement.
 - The first release can create one pick task per sales-order line. Later versions can group tasks into pick waves, zones, routes, or batches.
 - `Shipment` records number, warehouse, customer/address snapshot, carrier/service, tracking number, shipped timestamp, packed/shipped-by users, and status.
 - `ShipmentLine` records the sales-order line, picked/shipped quantity, source reservation/allocation, and any short-ship reason.

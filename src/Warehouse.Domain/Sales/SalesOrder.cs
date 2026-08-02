@@ -187,6 +187,25 @@ public sealed class SalesOrder : PersistentEntity
         SetUpdatedByUser(actorUserId);
     }
 
+    public void ReleaseAllocation(string reason, DateTime updatedAtUtc, Guid actorUserId)
+    {
+        EnsureUtc(updatedAtUtc);
+        if (Status is not (SalesOrderStatus.PartiallyAllocated or SalesOrderStatus.Allocated))
+            throw new InvalidOperationException("Only allocated sales orders can release their allocation.");
+
+        var previousStatus = Status;
+        Status = SalesOrderStatus.Submitted;
+        Version++;
+        statusHistory.Add(SalesOrderStatusHistory.Create(
+            previousStatus,
+            Status,
+            updatedAtUtc,
+            actorUserId,
+            NormalizeRequired(reason, SalesOrderRules.MaxStatusReasonLength, nameof(reason))));
+        UpdatedAtUtc = updatedAtUtc;
+        SetUpdatedByUser(actorUserId);
+    }
+
     private void EnsureDraft()
     {
         if (Status != SalesOrderStatus.Draft) throw new InvalidOperationException("Only draft sales orders can be changed.");

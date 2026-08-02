@@ -183,15 +183,30 @@ public sealed class SalesOrderService(
         if (order.Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Submitted or SalesOrderStatus.PartiallyAllocated or SalesOrderStatus.Allocated)) throw new SalesOrderInvalidTransitionException(id);
         var now = UtcNow();
         var actor = currentUser.UserId ?? throw new SalesOrderFieldValidationException("OwnerUserId", ApiErrorCodes.ValidationRequired, "An authenticated sales owner is required.");
-        var reservations = await dbContext.InventoryReservations.Where(reservation => reservation.SalesOrderId == order.Id && reservation.Status == InventoryReservationStatus.Active).ToListAsync(cancellationToken);
-        var productIds = reservations.Select(reservation => reservation.ProductId).Distinct().ToArray();
-        var balances = await dbContext.InventoryBalances.Where(balance => balance.WarehouseId == order.FulfillmentWarehouseId && productIds.Contains(balance.ProductId)).ToDictionaryAsync(balance => balance.ProductId, cancellationToken);
-        foreach (var reservation in reservations)
-        {
-            reservation.Release(input.Reason, now, actor);
-            balances[reservation.ProductId].RecordReservationChange(now, actor);
-        }
+        await ReleaseReservationsAsync(order, input.Reason, now, actor, cancellationToken);
         order.Cancel(input.Reason, now, actor);
+        await SaveAsync(id, cancellationToken);
+        return ToResponse(order, EmptyReservedQuantities);
+    }
+
+    public async Task<SalesOrderResponse> DeallocateAsync(
+        Guid id,
+        SalesOrderDeallocateInput input,
+        CancellationToken cancellationToken)
+    {
+        var order = await FindAsync(id, false, cancellationToken);
+        if (order.Version != input.Version) throw new SalesOrderConcurrencyException(id);
+        if (order.Status is not (SalesOrderStatus.PartiallyAllocated or SalesOrderStatus.Allocated))
+            throw new SalesOrderInvalidTransitionException(id);
+
+        var now = UtcNow();
+        var actor = currentUser.UserId ?? throw new SalesOrderFieldValidationException(
+            "OwnerUserId",
+            ApiErrorCodes.ValidationRequired,
+            "An authenticated sales owner is required.");
+        const string releaseReason = "Allocation released manually.";
+        await ReleaseReservationsAsync(order, releaseReason, now, actor, cancellationToken);
+        order.ReleaseAllocation(releaseReason, now, actor);
         await SaveAsync(id, cancellationToken);
         return ToResponse(order, EmptyReservedQuantities);
     }
@@ -237,6 +252,31 @@ public sealed class SalesOrderService(
             .GroupBy(reservation => reservation.SalesOrderLineId)
             .Select(group => new { LineId = group.Key, Quantity = group.Sum(item => item.QuantityInBaseUnit) })
             .ToDictionaryAsync(item => item.LineId, item => item.Quantity, token);
+    private async Task ReleaseReservationsAsync(
+        SalesOrder order,
+        string? reason,
+        DateTime releasedAtUtc,
+        Guid actor,
+        CancellationToken token)
+    {
+        var reservations = await dbContext.InventoryReservations
+            .Where(reservation =>
+                reservation.SalesOrderId == order.Id &&
+                reservation.Status == InventoryReservationStatus.Active)
+            .ToListAsync(token);
+        var productIds = reservations.Select(reservation => reservation.ProductId).Distinct().ToArray();
+        var balances = await dbContext.InventoryBalances
+            .Where(balance =>
+                balance.WarehouseId == order.FulfillmentWarehouseId &&
+                productIds.Contains(balance.ProductId))
+            .ToDictionaryAsync(balance => balance.ProductId, token);
+
+        foreach (var reservation in reservations)
+        {
+            reservation.Release(reason, releasedAtUtc, actor);
+            balances[reservation.ProductId].RecordReservationChange(releasedAtUtc, actor);
+        }
+    }
     private static readonly IReadOnlyDictionary<Guid, decimal> EmptyReservedQuantities = new Dictionary<Guid, decimal>();
     private static SalesOrderResponse ToResponse(SalesOrder order, IReadOnlyDictionary<Guid, decimal> reservedByLine) => new(order.Id, order.Number, order.CustomerId, order.CustomerCode, order.CustomerName, order.ShippingAddressId, new SalesOrderAddressResponse(order.ShippingAddress.Label, order.ShippingAddress.AddressLine1, order.ShippingAddress.AddressLine2, order.ShippingAddress.City, order.ShippingAddress.PostalCode, order.ShippingAddress.CountryCode, order.ShippingAddress.DeliveryInstructions), order.FulfillmentWarehouseId, order.FulfillmentWarehouseCode, order.FulfillmentWarehouseName, order.CurrencyCode, order.OrderDate, order.RequestedShipDate, order.CustomerReference, order.DeliveryInstructions, order.OwnerUserId, order.Status, order.Lines.Select(line => { var reserved = reservedByLine.GetValueOrDefault(line.Id); return new SalesOrderLineResponse(line.Id, line.LineNumber, line.ProductId, line.ProductSku, line.ProductName, line.UnitOfMeasure, line.Quantity, line.QuantityInBaseUnit, line.ConversionFactorToBaseUnit, reserved, Math.Max(0m, line.QuantityInBaseUnit - reserved)); }).ToList(), order.Version, order.SubmittedAtUtc, order.StatusHistory.Select(item => new SalesOrderStatusHistoryResponse(item.Id, item.PreviousStatus, item.Status, item.ChangedAtUtc, item.ActorUserId, item.Reason)).ToList(), order.CreatedAtUtc, order.UpdatedAtUtc);
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;

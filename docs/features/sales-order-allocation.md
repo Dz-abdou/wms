@@ -16,12 +16,14 @@ Turn submitted demand into an explicit, atomic reservation of stock at the sales
 - Full allocation changes the sales order to `Allocated`; a non-zero incomplete allocation changes it to `PartiallyAllocated`.
 - A repeated allocation attempts to reserve only each line's remaining quantity.
 - Cancelling an allocated or partially allocated order releases its active reservations in the same transaction.
+- A controlled Release allocation action releases active reservations without cancelling the sales order and returns it to Submitted.
+- An Inventory Allocations consultation page shows active reservations with warehouse, product, allocated quantity, customer, source business-object type, and source document number.
 - Optimistic concurrency on the affected inventory balances and sales order, localized errors, list/detail status display, and allocation detail per line.
 
 ## Explicitly Excluded
 
 - Pick tasks, bins/locations, waves, packing, carriers, shipment documents, inventory movements, and shipment confirmation.
-- Editing/releasing/reallocating an allocated order through a controlled change workflow. Cancellation is the only release path in this slice.
+- Editing or changing allocated order lines through a controlled change workflow.
 - Reservation expiry, configurable allocation policy, prioritization, and commercial pricing.
 
 ## Business Rules
@@ -34,6 +36,8 @@ Turn submitted demand into an explicit, atomic reservation of stock at the sales
 6. An order is `Allocated` only when every line is fully reserved; otherwise it is `PartiallyAllocated`. A status-history entry is written for each status change.
 7. Cancellation from Submitted, PartiallyAllocated, or Allocated releases active reservations atomically before recording Cancelled.
 8. Reservations do not create inventory movements and do not reduce on-hand stock. Shipment confirmation will do that in a later slice.
+9. Releasing an allocation is allowed only from PartiallyAllocated or Allocated. It releases every active reservation, returns the order to Submitted, records a status-history reason, and preserves physical stock.
+10. The allocation consultation shows active reservations only. It is designed around business-object type/code so future allocation sources can be added without changing its user-facing purpose.
 
 ## Lifecycle
 
@@ -41,6 +45,7 @@ Turn submitted demand into an explicit, atomic reservation of stock at the sales
 Draft → Submitted → PartiallyAllocated → Allocated
                  ↘ Cancelled              ↘ Cancelled
 Submitted ────────────────────────────────→ Allocated
+PartiallyAllocated / Allocated ───────────→ Submitted (release allocation)
 ```
 
 ## Acceptance Criteria
@@ -50,7 +55,8 @@ Submitted ───────────────────────�
 3. A cancellation releases all active reservations and restores availability without changing on-hand inventory or adding an inventory movement.
 4. Stale concurrent allocation is rejected without duplicate or over-reservation.
 5. The UI presents clear translated state, allocation amounts, actions, errors, loading, and success states in English and French.
+6. The allocation consultation shows the warehouse, product, allocated base quantity/UoM, customer, source business object, and clickable source document number.
 
 ## Migration and Tests
 
-The developer generates and applies the EF Core migration after the model/configuration change. Unit tests cover status and reservation invariants; PostgreSQL integration tests cover atomic allocation, partial allocation, cancellation release, and concurrency.
+The existing reservation migration remains sufficient; this extension changes no persistence model. Unit tests cover status and reservation invariants; PostgreSQL integration tests cover atomic allocation, partial allocation, cancellation release, manual deallocation, consultation, and concurrency.
