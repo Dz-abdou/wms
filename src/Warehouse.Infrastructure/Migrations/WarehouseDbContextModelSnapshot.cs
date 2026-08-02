@@ -765,6 +765,70 @@ namespace Warehouse.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryReservation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AllocatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("QuantityInBaseUnit")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<string>("ReleaseReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReleasedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SalesOrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SalesOrderLineId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("SalesOrderId", "SalesOrderLineId")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId", "WarehouseId", "Status");
+
+                    b.ToTable("InventoryReservations", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryReservations_Quantity_Positive", "\"QuantityInBaseUnit\" > 0");
+
+                            t.HasCheckConstraint("CK_InventoryReservations_Status_Valid", "\"Status\" IN (0, 1)");
+                        });
+                });
+
             modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryTransfer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1446,7 +1510,7 @@ namespace Warehouse.Infrastructure.Migrations
 
                             t.HasCheckConstraint("CK_SalesOrders_Number_NotBlank", "btrim(\"Number\") <> ''");
 
-                            t.HasCheckConstraint("CK_SalesOrders_Status_Valid", "\"Status\" IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_SalesOrders_Status_Valid", "\"Status\" IN (0, 1, 2, 3, 4)");
                         });
                 });
 
@@ -1799,6 +1863,27 @@ namespace Warehouse.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("InventoryTransferId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryReservation", b =>
+                {
+                    b.HasOne("Warehouse.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Warehouse.Domain.Sales.SalesOrder", null)
+                        .WithMany()
+                        .HasForeignKey("SalesOrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Warehouse.Domain.Warehouses.Warehouse", null)
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryTransfer", b =>

@@ -18,6 +18,7 @@ public static class SalesOrderEndpoints
         group.MapPost("", CreateAsync).RequireAuthorization(AuthorizationPolicies.ManagePurchasing).AddEndpointFilter(new CatalogAuthorizationEndpointFilter(AuthorizationPolicies.ManagePurchasing));
         group.MapPut("/{id:guid}", UpdateAsync).RequireAuthorization(AuthorizationPolicies.ManagePurchasing).AddEndpointFilter(new CatalogAuthorizationEndpointFilter(AuthorizationPolicies.ManagePurchasing));
         group.MapPatch("/{id:guid}/submit", SubmitAsync).RequireAuthorization(AuthorizationPolicies.ManagePurchasing).AddEndpointFilter(new CatalogAuthorizationEndpointFilter(AuthorizationPolicies.ManagePurchasing));
+        group.MapPatch("/{id:guid}/allocate", AllocateAsync).RequireAuthorization(AuthorizationPolicies.ManagePurchasing).AddEndpointFilter(new CatalogAuthorizationEndpointFilter(AuthorizationPolicies.ManagePurchasing));
         group.MapPatch("/{id:guid}/cancel", CancelAsync).RequireAuthorization(AuthorizationPolicies.ManagePurchasing).AddEndpointFilter(new CatalogAuthorizationEndpointFilter(AuthorizationPolicies.ManagePurchasing));
         return endpoints;
     }
@@ -27,6 +28,7 @@ public static class SalesOrderEndpoints
     private static async Task<IResult> CreateAsync(SalesOrderInput input, IValidator<SalesOrderInput> validator, SalesOrderService service, CancellationToken token) { var problem = await validator.ValidateRequestAsync(input, token); if (problem is not null) return problem; var order = await service.CreateAsync(input, token); return Results.CreatedAtRoute("GetSalesOrderById", new { id = order.Id }, order); }
     private static async Task<IResult> UpdateAsync(Guid id, SalesOrderInput input, IValidator<SalesOrderInput> validator, SalesOrderService service, CancellationToken token) { var problem = await validator.ValidateRequestAsync(input, token); return problem ?? Results.Ok(await service.UpdateAsync(id, input, token)); }
     private static async Task<IResult> SubmitAsync(Guid id, SalesOrderVersionInput input, IValidator<SalesOrderVersionInput> validator, SalesOrderService service, CancellationToken token) { var problem = await validator.ValidateRequestAsync(input, token); return problem ?? Results.Ok(await service.SubmitAsync(id, input, token)); }
+    private static async Task<IResult> AllocateAsync(Guid id, SalesOrderVersionInput input, IValidator<SalesOrderVersionInput> validator, SalesOrderService service, CancellationToken token) { var problem = await validator.ValidateRequestAsync(input, token); return problem ?? Results.Ok(await service.AllocateAsync(id, input, token)); }
     private static async Task<IResult> CancelAsync(Guid id, SalesOrderCancelInput input, IValidator<SalesOrderCancelInput> validator, SalesOrderService service, CancellationToken token) { var problem = await validator.ValidateRequestAsync(input, token); return problem ?? Results.Ok(await service.CancelAsync(id, input, token)); }
 }
 

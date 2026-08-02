@@ -6,6 +6,7 @@ using Warehouse.Application.Common.Numbering;
 using Warehouse.Application.Common.Pagination;
 using Warehouse.Application.Common.Persistence;
 using Warehouse.Domain.Customers;
+using Warehouse.Domain.Inventory;
 using Warehouse.Domain.Numbering;
 using Warehouse.Domain.Sales;
 using WarehouseEntity = Warehouse.Domain.Warehouses.Warehouse;
@@ -23,10 +24,15 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
         if (query.ToOrderDate is { } toDate) orders = orders.Where(order => order.OrderDate <= toDate);
         var totalCount = await orders.CountAsync(cancellationToken);
         var items = await orders.OrderByDescending(order => order.CreatedAtUtc).Skip((query.Page - PaginationConstants.DefaultPage) * query.PageSize).Take(query.PageSize).Include(order => order.Lines).ToListAsync(cancellationToken);
-        return new PagedResult<SalesOrderResponse>(items.Select(ToResponse).ToList(), query.Page, query.PageSize, totalCount);
+        var reservedByLine = await GetReservedQuantitiesAsync(items.Select(item => item.Id).ToArray(), cancellationToken);
+        return new PagedResult<SalesOrderResponse>(items.Select(order => ToResponse(order, reservedByLine)).ToList(), query.Page, query.PageSize, totalCount);
     }
 
-    public async Task<SalesOrderResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken) => ToResponse(await FindAsync(id, true, cancellationToken));
+    public async Task<SalesOrderResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var order = await FindAsync(id, true, cancellationToken);
+        return ToResponse(order, await GetReservedQuantitiesAsync([id], cancellationToken));
+    }
 
     public async Task<IReadOnlyList<SalesOrderAvailabilityResponse>> GetAvailabilityAsync(
         SalesOrderAvailabilityQuery query,
@@ -43,11 +49,16 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
         var quantities = await dbContext.InventoryBalances.AsNoTracking()
             .Where(balance => balance.WarehouseId == query.FulfillmentWarehouseId && productIds.Contains(balance.ProductId))
             .ToDictionaryAsync(balance => balance.ProductId, balance => balance.Quantity, cancellationToken);
+        var reserved = await dbContext.InventoryReservations.AsNoTracking()
+            .Where(reservation => reservation.WarehouseId == query.FulfillmentWarehouseId && productIds.Contains(reservation.ProductId) && reservation.Status == InventoryReservationStatus.Active)
+            .GroupBy(reservation => reservation.ProductId)
+            .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => item.QuantityInBaseUnit) })
+            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity, cancellationToken);
 
         return products.Select(product => new SalesOrderAvailabilityResponse(
             product.Id,
             product.BaseUnitOfMeasure,
-            quantities.GetValueOrDefault(product.Id))).ToList();
+            Math.Max(0m, quantities.GetValueOrDefault(product.Id) - reserved.GetValueOrDefault(product.Id)))).ToList();
     }
 
     public async Task<SalesOrderResponse> CreateAsync(SalesOrderInput input, CancellationToken cancellationToken)
@@ -66,7 +77,7 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
             order.ReplaceLines(lines, now, actor);
             dbContext.SalesOrders.Add(order);
             await SaveAsync(order.Id, token);
-            response = ToResponse(order);
+            response = ToResponse(order, EmptyReservedQuantities);
         }, cancellationToken);
         return response ?? throw new InvalidOperationException("Sales order did not produce a result.");
     }
@@ -86,7 +97,7 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
         order.UpdateDraft(customer.Id, customer.Code, customer.TradingName ?? customer.LegalName, address.Id, warehouse.Id, warehouse.Code, warehouse.Name, ToSnapshot(address), await EnsureCurrencyAsync(input.CurrencyCode, cancellationToken), input.OrderDate, input.RequestedShipDate, input.CustomerReference, input.DeliveryInstructions ?? address.DeliveryInstructions ?? customer.DeliveryInstructions, version, now, actor);
         order.ReplaceLines(lines, now, actor);
         await SaveAsync(id, cancellationToken);
-        return ToResponse(order);
+        return ToResponse(order, EmptyReservedQuantities);
     }
 
     public async Task<SalesOrderResponse> SubmitAsync(Guid id, SalesOrderVersionInput input, CancellationToken cancellationToken)
@@ -97,17 +108,90 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
         await EnsureCustomerAsync(order.CustomerId, cancellationToken);
         order.Submit(UtcNow(), currentUser.UserId ?? throw new SalesOrderFieldValidationException("OwnerUserId", ApiErrorCodes.ValidationRequired, "An authenticated sales owner is required."));
         await SaveAsync(id, cancellationToken);
-        return ToResponse(order);
+        return ToResponse(order, EmptyReservedQuantities);
+    }
+
+    public async Task<SalesOrderResponse> AllocateAsync(Guid id, SalesOrderVersionInput input, CancellationToken cancellationToken)
+    {
+        SalesOrderResponse? response = null;
+        await dbContext.ExecuteInTransactionAsync(async token =>
+        {
+            var order = await FindAsync(id, false, token);
+            if (order.Status is not (SalesOrderStatus.Submitted or SalesOrderStatus.PartiallyAllocated))
+                throw new SalesOrderInvalidTransitionException(id);
+            if (order.Version != input.Version) throw new SalesOrderConcurrencyException(id);
+
+            var actor = currentUser.UserId ?? throw new SalesOrderFieldValidationException("OwnerUserId", ApiErrorCodes.ValidationRequired, "An authenticated sales owner is required.");
+            var now = UtcNow();
+            var productIds = order.Lines.Select(line => line.ProductId).Distinct().ToArray();
+            var activeReservations = await dbContext.InventoryReservations
+                .Where(reservation => reservation.SalesOrderId == order.Id && reservation.Status == InventoryReservationStatus.Active)
+                .ToDictionaryAsync(reservation => reservation.SalesOrderLineId, token);
+            var reservedByProduct = await dbContext.InventoryReservations.AsNoTracking()
+                .Where(reservation => reservation.WarehouseId == order.FulfillmentWarehouseId && productIds.Contains(reservation.ProductId) && reservation.Status == InventoryReservationStatus.Active)
+                .GroupBy(reservation => reservation.ProductId)
+                .Select(group => new { ProductId = group.Key, Quantity = group.Sum(item => item.QuantityInBaseUnit) })
+                .ToDictionaryAsync(item => item.ProductId, item => item.Quantity, token);
+            var balances = await dbContext.InventoryBalances
+                .Where(balance => balance.WarehouseId == order.FulfillmentWarehouseId && productIds.Contains(balance.ProductId))
+                .ToDictionaryAsync(balance => balance.ProductId, token);
+
+            var allocatedAny = false;
+            foreach (var line in order.Lines)
+            {
+                var alreadyReserved = activeReservations.GetValueOrDefault(line.Id)?.QuantityInBaseUnit ?? 0m;
+                var remaining = line.QuantityInBaseUnit - alreadyReserved;
+                var available = Math.Max(0m, balances.GetValueOrDefault(line.ProductId)?.Quantity ?? 0m - reservedByProduct.GetValueOrDefault(line.ProductId));
+                var quantityToReserve = Math.Min(remaining, available);
+                if (quantityToReserve <= 0m) continue;
+
+                var reservation = activeReservations.GetValueOrDefault(line.Id);
+                if (reservation is null)
+                {
+                    reservation = InventoryReservation.Create(order.Id, line.Id, line.ProductId, order.FulfillmentWarehouseId, quantityToReserve, now, actor);
+                    dbContext.InventoryReservations.Add(reservation);
+                    activeReservations.Add(line.Id, reservation);
+                }
+                else
+                {
+                    reservation.Increase(quantityToReserve, now, actor);
+                }
+
+                balances[line.ProductId].RecordReservationChange(now, actor);
+                reservedByProduct[line.ProductId] = reservedByProduct.GetValueOrDefault(line.ProductId) + quantityToReserve;
+                allocatedAny = true;
+            }
+
+            if (!allocatedAny)
+                throw new SalesOrderFieldValidationException("Lines", ApiErrorCodes.SalesOrderAllocationUnavailable, "No additional stock is available to allocate.");
+
+            var isFullyAllocated = order.Lines.All(line =>
+                activeReservations.GetValueOrDefault(line.Id)?.QuantityInBaseUnit >= line.QuantityInBaseUnit);
+            order.RecordAllocation(isFullyAllocated, now, actor);
+            await SaveAsync(order.Id, token);
+            response = ToResponse(order, activeReservations.ToDictionary(item => item.Key, item => item.Value.QuantityInBaseUnit));
+        }, cancellationToken);
+        return response ?? throw new InvalidOperationException("Sales-order allocation did not produce a result.");
     }
 
     public async Task<SalesOrderResponse> CancelAsync(Guid id, SalesOrderCancelInput input, CancellationToken cancellationToken)
     {
         var order = await FindAsync(id, false, cancellationToken);
         if (order.Version != input.Version) throw new SalesOrderConcurrencyException(id);
-        if (order.Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Submitted)) throw new SalesOrderInvalidTransitionException(id);
-        order.Cancel(input.Reason, UtcNow(), currentUser.UserId ?? throw new SalesOrderFieldValidationException("OwnerUserId", ApiErrorCodes.ValidationRequired, "An authenticated sales owner is required."));
+        if (order.Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Submitted or SalesOrderStatus.PartiallyAllocated or SalesOrderStatus.Allocated)) throw new SalesOrderInvalidTransitionException(id);
+        var now = UtcNow();
+        var actor = currentUser.UserId ?? throw new SalesOrderFieldValidationException("OwnerUserId", ApiErrorCodes.ValidationRequired, "An authenticated sales owner is required.");
+        var reservations = await dbContext.InventoryReservations.Where(reservation => reservation.SalesOrderId == order.Id && reservation.Status == InventoryReservationStatus.Active).ToListAsync(cancellationToken);
+        var productIds = reservations.Select(reservation => reservation.ProductId).Distinct().ToArray();
+        var balances = await dbContext.InventoryBalances.Where(balance => balance.WarehouseId == order.FulfillmentWarehouseId && productIds.Contains(balance.ProductId)).ToDictionaryAsync(balance => balance.ProductId, cancellationToken);
+        foreach (var reservation in reservations)
+        {
+            reservation.Release(input.Reason, now, actor);
+            balances[reservation.ProductId].RecordReservationChange(now, actor);
+        }
+        order.Cancel(input.Reason, now, actor);
         await SaveAsync(id, cancellationToken);
-        return ToResponse(order);
+        return ToResponse(order, EmptyReservedQuantities);
     }
 
     private async Task<SalesOrder> FindAsync(Guid id, bool noTracking, CancellationToken token) => await (noTracking ? dbContext.SalesOrders.AsNoTracking() : dbContext.SalesOrders).Include(order => order.Lines).Include(order => order.StatusHistory).SingleOrDefaultAsync(order => order.Id == id, token) ?? throw new SalesOrderNotFoundException(id);
@@ -145,6 +229,13 @@ public sealed class SalesOrderService(IWarehouseDbContext dbContext, TimeProvide
     }
     private async Task SaveAsync(Guid id, CancellationToken token) { try { await dbContext.SaveChangesAsync(token); } catch (DbUpdateConcurrencyException exception) { throw new SalesOrderConcurrencyException(id, exception); } }
     private static SalesOrderShippingAddress ToSnapshot(CustomerAddress address) => new(address.Label, address.AddressLine1, address.AddressLine2, address.City, address.PostalCode, address.CountryCode, address.DeliveryInstructions);
-    private static SalesOrderResponse ToResponse(SalesOrder order) => new(order.Id, order.Number, order.CustomerId, order.CustomerCode, order.CustomerName, order.ShippingAddressId, new SalesOrderAddressResponse(order.ShippingAddress.Label, order.ShippingAddress.AddressLine1, order.ShippingAddress.AddressLine2, order.ShippingAddress.City, order.ShippingAddress.PostalCode, order.ShippingAddress.CountryCode, order.ShippingAddress.DeliveryInstructions), order.FulfillmentWarehouseId, order.FulfillmentWarehouseCode, order.FulfillmentWarehouseName, order.CurrencyCode, order.OrderDate, order.RequestedShipDate, order.CustomerReference, order.DeliveryInstructions, order.OwnerUserId, order.Status, order.Lines.Select(line => new SalesOrderLineResponse(line.Id, line.LineNumber, line.ProductId, line.ProductSku, line.ProductName, line.UnitOfMeasure, line.Quantity, line.QuantityInBaseUnit, line.ConversionFactorToBaseUnit)).ToList(), order.Version, order.SubmittedAtUtc, order.StatusHistory.Select(item => new SalesOrderStatusHistoryResponse(item.Id, item.PreviousStatus, item.Status, item.ChangedAtUtc, item.ActorUserId, item.Reason)).ToList(), order.CreatedAtUtc, order.UpdatedAtUtc);
+    private async Task<IReadOnlyDictionary<Guid, decimal>> GetReservedQuantitiesAsync(IEnumerable<Guid> salesOrderIds, CancellationToken token) =>
+        await dbContext.InventoryReservations.AsNoTracking()
+            .Where(reservation => salesOrderIds.Contains(reservation.SalesOrderId) && reservation.Status == InventoryReservationStatus.Active)
+            .GroupBy(reservation => reservation.SalesOrderLineId)
+            .Select(group => new { LineId = group.Key, Quantity = group.Sum(item => item.QuantityInBaseUnit) })
+            .ToDictionaryAsync(item => item.LineId, item => item.Quantity, token);
+    private static readonly IReadOnlyDictionary<Guid, decimal> EmptyReservedQuantities = new Dictionary<Guid, decimal>();
+    private static SalesOrderResponse ToResponse(SalesOrder order, IReadOnlyDictionary<Guid, decimal> reservedByLine) => new(order.Id, order.Number, order.CustomerId, order.CustomerCode, order.CustomerName, order.ShippingAddressId, new SalesOrderAddressResponse(order.ShippingAddress.Label, order.ShippingAddress.AddressLine1, order.ShippingAddress.AddressLine2, order.ShippingAddress.City, order.ShippingAddress.PostalCode, order.ShippingAddress.CountryCode, order.ShippingAddress.DeliveryInstructions), order.FulfillmentWarehouseId, order.FulfillmentWarehouseCode, order.FulfillmentWarehouseName, order.CurrencyCode, order.OrderDate, order.RequestedShipDate, order.CustomerReference, order.DeliveryInstructions, order.OwnerUserId, order.Status, order.Lines.Select(line => { var reserved = reservedByLine.GetValueOrDefault(line.Id); return new SalesOrderLineResponse(line.Id, line.LineNumber, line.ProductId, line.ProductSku, line.ProductName, line.UnitOfMeasure, line.Quantity, line.QuantityInBaseUnit, line.ConversionFactorToBaseUnit, reserved, Math.Max(0m, line.QuantityInBaseUnit - reserved)); }).ToList(), order.Version, order.SubmittedAtUtc, order.StatusHistory.Select(item => new SalesOrderStatusHistoryResponse(item.Id, item.PreviousStatus, item.Status, item.ChangedAtUtc, item.ActorUserId, item.Reason)).ToList(), order.CreatedAtUtc, order.UpdatedAtUtc);
     private DateTime UtcNow() => timeProvider.GetUtcNow().UtcDateTime;
 }

@@ -80,7 +80,7 @@ Every authenticated screen must use the shared application layout and one of the
 
 Supplier management, Purchase Order Operational Hardening, Goods Receipts, Inventory Control Operations, and Master-Detail Detail Normalization are complete. This includes operational PO snapshots/concurrency/status history, partial receiving, inventory overview, adjustment documents, movement history, cycle counts, inter-warehouse transfers, and consistent document detail pages.
 
-Customer management and the Identifier and Document Numbering Foundation are complete. The active branch is **Sales Orders**, delivering customer sales-order capture through draft, submission, and cancellation. Its scope and verification record are maintained in [sales-orders.md](features/sales-orders.md). Priority 5 master-data additions remain demand-driven and are not a prerequisite for Sales Orders.
+Customer management, the Identifier and Document Numbering Foundation, and Sales Order capture are complete. The active branch is **Sales-Order Allocation**, delivering atomic warehouse reservations and partial-allocation visibility before picking and shipping. Its scope and verification record are maintained in [sales-order-allocation.md](features/sales-order-allocation.md). Priority 5 master-data additions remain demand-driven and are not a prerequisite for this outbound slice.
 
 The phase status must be updated when work begins or completes. A feature specification may say a slice is implemented on a branch; it is only complete after its documented verification and merge requirements are met.
 

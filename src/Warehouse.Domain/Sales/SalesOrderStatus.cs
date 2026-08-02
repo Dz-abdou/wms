@@ -4,5 +4,7 @@ public enum SalesOrderStatus
 {
     Draft,
     Submitted,
-    Cancelled
+    Cancelled,
+    PartiallyAllocated,
+    Allocated
 }

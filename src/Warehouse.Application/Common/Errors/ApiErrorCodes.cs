@@ -132,6 +132,7 @@ public static class ApiErrorCodes
     public const string SalesOrderImmutable = "sales_order.immutable";
     public const string SalesOrderConcurrencyConflict = "sales_order.concurrency_conflict";
     public const string SalesOrderInvalidTransition = "sales_order.invalid_transition";
+    public const string SalesOrderAllocationUnavailable = "sales_order.allocation_unavailable";
 
     #endregion
 

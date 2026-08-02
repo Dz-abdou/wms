@@ -59,6 +59,14 @@ public sealed class InventoryBalance : PersistentEntity
         Version++;
     }
 
+    public void RecordReservationChange(DateTime changedAtUtc, Guid? actorUserId = null)
+    {
+        EnsureUtc(changedAtUtc, nameof(changedAtUtc));
+        UpdatedAtUtc = changedAtUtc;
+        SetUpdatedByUser(actorUserId);
+        Version++;
+    }
+
     private static void EnsureValidIdentity(Guid id, string parameterName)
     {
         if (id == Guid.Empty)

@@ -13,7 +13,7 @@ public sealed class SalesOrderConfiguration : IEntityTypeConfiguration<SalesOrde
     {
         builder.ToTable("SalesOrders", table =>
         {
-            table.HasCheckConstraint("CK_SalesOrders_Status_Valid", "\"Status\" IN (0, 1, 2)");
+            table.HasCheckConstraint("CK_SalesOrders_Status_Valid", "\"Status\" IN (0, 1, 2, 3, 4)");
             table.HasCheckConstraint("CK_SalesOrders_Number_NotBlank", "btrim(\"Number\") <> ''");
             table.HasCheckConstraint("CK_SalesOrders_CurrencyCode_Uppercase", "\"CurrencyCode\" = upper(\"CurrencyCode\")");
         });
