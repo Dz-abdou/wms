@@ -1,5 +1,21 @@
 export type InventoryAdjustmentDirection = "Increase" | "Decrease";
 
+export type InventoryLotInput = {
+  lotId?: string;
+  lotNumber?: string;
+  expiresOn?: string;
+};
+
+export type InventoryLotStock = {
+  id: string;
+  number: string;
+  expiresOn: string | null;
+  onHandQuantityInBase: number;
+  reservedQuantityInBase: number;
+  availableQuantityInBase: number;
+  balanceVersion: number;
+};
+
 export type InventoryAdjustmentInput = {
   reason:
     "StockCorrection" | "Damage" | "WriteOff" | "FoundStock" | "InitialBalance";
@@ -14,6 +30,7 @@ export type InventoryAdjustmentLineInput = {
   quantity: number;
   direction: InventoryAdjustmentDirection;
   unitOfMeasure: string;
+  lot?: InventoryLotInput;
 };
 
 export type InventoryAdjustment = {
@@ -53,6 +70,8 @@ export type InventoryAdjustmentLine = {
   quantityDeltaInUnit: number;
   quantityDelta: number;
   balanceAfter: number;
+  lotId: string | null;
+  lotNumber: string | null;
   createdAtUtc: string;
 };
 
@@ -76,6 +95,8 @@ export type InventoryOverviewItem = {
   reservedQuantity: number;
   availableQuantity: number;
   baseUnitOfMeasure: string;
+  lotId: string | null;
+  lotNumber: string | null;
   updatedAtUtc: string;
 };
 
@@ -109,6 +130,8 @@ export type InventoryMovement = {
   unitOfMeasure: string;
   quantityDeltaInUnit: number;
   balanceAfter: number;
+  lotId: string | null;
+  lotNumber: string | null;
   createdAtUtc: string;
 };
 
@@ -183,6 +206,8 @@ export type InventoryAllocation = {
   customerId: string;
   customerCode: string;
   customerName: string;
+  lotId: string | null;
+  lotNumber: string | null;
   businessObjectType: "SalesOrder";
   businessObjectId: string;
   businessObjectCode: string;
@@ -202,6 +227,7 @@ export type CycleCountLineInput = {
   systemBalanceVersion: number;
   countedUnitOfMeasure: string;
   countedQuantityInUnit: number;
+  lotId?: string;
 };
 
 export type CycleCountInput = {
@@ -218,6 +244,7 @@ export type CycleCountCandidate = {
   baseUnitOfMeasure: string;
   systemQuantityInBase: number;
   systemBalanceVersion: number;
+  lots: InventoryLotStock[];
 };
 
 export type CycleCountListQuery = {
@@ -250,6 +277,8 @@ export type CycleCountLine = CycleCountLineInput & {
   countedQuantityInBase: number;
   varianceQuantityInBase: number;
   inventoryMovementId: string | null;
+  lotId: string | null;
+  lotNumber: string | null;
 };
 
 export type CycleCountDetail = Omit<CycleCountInput, "lines"> & {
@@ -274,6 +303,7 @@ export type InventoryTransferLineInput = {
   unitOfMeasure: string;
   sourceQuantityInBase: number;
   sourceBalanceVersion: number;
+  lotId?: string;
 };
 
 export type InventoryTransferInput = {
@@ -289,6 +319,7 @@ export type InventoryTransferCandidate = {
   baseUnitOfMeasure: string;
   availableQuantityInBase: number;
   sourceBalanceVersion: number;
+  lots: InventoryLotStock[];
 };
 
 export type InventoryTransferListQuery = {
@@ -324,6 +355,8 @@ export type InventoryTransferLine = {
   unitOfMeasure: string;
   quantityInUnit: number;
   quantityInBaseUnit: number;
+  lotId: string | null;
+  lotNumber: string | null;
   transferOutMovementId: string;
   sourceBalanceAfter: number;
   transferInMovementId: string;

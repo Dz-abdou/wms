@@ -26,6 +26,7 @@ public static class DependencyInjection
         services.AddScoped<PurchaseOrderService>();
         services.AddScoped<CurrencyService>();
         services.AddScoped<InventoryStockService>();
+        services.AddScoped<InventoryLotService>();
         services.AddScoped<InventoryService>();
         services.AddScoped<Warehouse.Application.Receiving.GoodsReceiptService>();
         services.AddValidatorsFromAssemblyContaining<ProductService>();

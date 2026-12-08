@@ -113,6 +113,7 @@ const candidate = {
       receivedQuantity: 0,
       outstandingQuantity: 10,
       conversionFactorToBaseUnit: 1,
+      lotControlMode: "None",
     },
   ],
 };

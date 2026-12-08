@@ -17,7 +17,8 @@ public sealed class GoodsReceiptService(
     TimeProvider clock,
     ICurrentUser user,
     IDocumentNumberService documentNumbers,
-    InventoryStockService inventoryStock)
+    InventoryStockService inventoryStock,
+    InventoryLotService inventoryLots)
 {
     public async Task<PagedResult<GoodsReceiptListItemResponse>> GetListAsync(
         GoodsReceiptListQuery query,
@@ -77,6 +78,14 @@ public sealed class GoodsReceiptService(
         var warehouse = await db.Warehouses.AsNoTracking()
             .SingleOrDefaultAsync(candidate => candidate.Id == receipt.WarehouseId, cancellationToken)
             ?? throw new GoodsReceiptNotFoundException();
+        var lotIds = receipt.Lines
+            .Where(line => line.LotId is not null)
+            .Select(line => line.LotId!.Value)
+            .Distinct()
+            .ToArray();
+        var lotNumbers = await db.InventoryLots.AsNoTracking()
+            .Where(lot => lotIds.Contains(lot.Id))
+            .ToDictionaryAsync(lot => lot.Id, lot => lot.Number, cancellationToken);
 
         return new GoodsReceiptDetailResponse(
             receipt.Id,
@@ -104,6 +113,8 @@ public sealed class GoodsReceiptService(
                     line.AcceptedQuantity,
                     line.AcceptedQuantityInBaseUnit,
                     line.ConversionFactorToBaseUnit,
+                    line.LotId,
+                    line.LotId is { } lotId ? lotNumbers.GetValueOrDefault(lotId) : null,
                     line.InventoryMovementId))
                 .ToList());
     }
@@ -117,7 +128,10 @@ public sealed class GoodsReceiptService(
         var warehouse = await db.Warehouses.AsNoTracking().SingleOrDefaultAsync(candidate => candidate.Id == order.DestinationWarehouseId, cancellationToken)
             ?? throw new GoodsReceiptPurchaseOrderUnavailableException();
         var received = await db.GoodsReceipts.AsNoTracking().Where(receipt => receipt.PurchaseOrderId == order.Id).SelectMany(receipt => receipt.Lines).GroupBy(line => line.PurchaseOrderLineId).ToDictionaryAsync(group => group.Key, group => group.Sum(line => line.AcceptedQuantity), cancellationToken);
-        return new GoodsReceiptCandidateResponse(order.Id, order.Number, order.DestinationWarehouseId.Value, warehouse.Code, warehouse.Name, order.CurrencyCode, order.Version, order.Lines.Select(line => new GoodsReceiptCandidateLineResponse(line.Id, line.LineNumber, line.ProductSku, line.ProductName, line.PurchaseUnitOfMeasure, line.Quantity, received.GetValueOrDefault(line.Id), line.Quantity - received.GetValueOrDefault(line.Id), line.ConversionFactorToBaseUnit)).ToList());
+        var productLotModes = await db.Products.AsNoTracking()
+            .Where(product => order.Lines.Select(line => line.ProductId).Contains(product.Id))
+            .ToDictionaryAsync(product => product.Id, product => product.LotControlMode, cancellationToken);
+        return new GoodsReceiptCandidateResponse(order.Id, order.Number, order.DestinationWarehouseId.Value, warehouse.Code, warehouse.Name, order.CurrencyCode, order.Version, order.Lines.Select(line => new GoodsReceiptCandidateLineResponse(line.Id, line.LineNumber, line.ProductSku, line.ProductName, productLotModes.GetValueOrDefault(line.ProductId), line.PurchaseUnitOfMeasure, line.Quantity, received.GetValueOrDefault(line.Id), line.Quantity - received.GetValueOrDefault(line.Id), line.ConversionFactorToBaseUnit)).ToList());
     }
 
     public async Task<GoodsReceiptResponse> CreateAsync(GoodsReceiptInput input, CancellationToken cancellationToken)
@@ -144,6 +158,9 @@ public sealed class GoodsReceiptService(
                     if (orderLine is null) throw new GoodsReceiptPurchaseOrderLineUnavailableException(index);
                     var received = existing.GetValueOrDefault(orderLine.Id);
                     if (received + lineInput.AcceptedQuantity > orderLine.Quantity) throw new GoodsReceiptOverReceiptException(index);
+                    var product = await db.Products.SingleOrDefaultAsync(candidate => candidate.Id == orderLine.ProductId && candidate.IsActive, token)
+                        ?? throw new GoodsReceiptPurchaseOrderLineUnavailableException(index);
+                    var lotId = await inventoryLots.ResolveForReceiptAsync(product, lineInput.Lot, $"Lines[{index}].Lot", now, actor, token);
                     var baseQuantity = lineInput.AcceptedQuantity * orderLine.ConversionFactorToBaseUnit;
                     var balance = await inventoryStock.ReceiveAsync(
                         orderLine.ProductId,
@@ -151,10 +168,11 @@ public sealed class GoodsReceiptService(
                         baseQuantity,
                         now,
                         actor,
-                        token);
-                    var movement = InventoryMovement.CreateGoodsReceipt(receipt.Id, orderLine.ProductId, receipt.WarehouseId, orderLine.PurchaseUnitOfMeasure, lineInput.AcceptedQuantity, baseQuantity, balance.Quantity, now, actor);
+                        token,
+                        lotId);
+                    var movement = InventoryMovement.CreateGoodsReceipt(receipt.Id, orderLine.ProductId, receipt.WarehouseId, orderLine.PurchaseUnitOfMeasure, lineInput.AcceptedQuantity, baseQuantity, balance.Quantity, now, actor, lotId);
                     db.InventoryMovements.Add(movement);
-                    receiptLines.Add(GoodsReceiptLine.Create(orderLine.Id, orderLine.LineNumber, orderLine.ProductId, orderLine.ProductSku, orderLine.ProductName, orderLine.PurchaseUnitOfMeasure, lineInput.AcceptedQuantity, orderLine.ConversionFactorToBaseUnit, movement.Id));
+                    receiptLines.Add(GoodsReceiptLine.Create(orderLine.Id, orderLine.LineNumber, orderLine.ProductId, lotId, orderLine.ProductSku, orderLine.ProductName, orderLine.PurchaseUnitOfMeasure, lineInput.AcceptedQuantity, orderLine.ConversionFactorToBaseUnit, movement.Id));
                     existing[orderLine.Id] = received + lineInput.AcceptedQuantity;
                 }
                 receipt.AddLines(receiptLines);

@@ -21,6 +21,7 @@ public sealed class InventoryReservationConfiguration : IEntityTypeConfiguration
         builder.Property(reservation => reservation.SalesOrderLineId).HasColumnType("uuid").IsRequired();
         builder.Property(reservation => reservation.ProductId).HasColumnType("uuid").IsRequired();
         builder.Property(reservation => reservation.WarehouseId).HasColumnType("uuid").IsRequired();
+        builder.Property(reservation => reservation.LotId).HasColumnType("uuid");
         builder.Property(reservation => reservation.QuantityInBaseUnit).HasPrecision(18, 6).IsRequired();
         builder.Property(reservation => reservation.Status).HasConversion<int>().IsRequired();
         builder.Property(reservation => reservation.AllocatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
@@ -30,10 +31,11 @@ public sealed class InventoryReservationConfiguration : IEntityTypeConfiguration
         builder.Property(reservation => reservation.UpdatedByUserId).HasColumnType("uuid");
         builder.Property(reservation => reservation.CreatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(reservation => reservation.UpdatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
-        builder.HasIndex(reservation => new { reservation.SalesOrderId, reservation.SalesOrderLineId }).IsUnique();
-        builder.HasIndex(reservation => new { reservation.ProductId, reservation.WarehouseId, reservation.Status });
+        builder.HasIndex(reservation => new { reservation.SalesOrderId, reservation.SalesOrderLineId, reservation.LotId }).IsUnique();
+        builder.HasIndex(reservation => new { reservation.ProductId, reservation.WarehouseId, reservation.LotId, reservation.Status });
         builder.HasOne<SalesOrder>().WithMany().HasForeignKey(reservation => reservation.SalesOrderId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Product>().WithMany().HasForeignKey(reservation => reservation.ProductId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<WarehouseEntity>().WithMany().HasForeignKey(reservation => reservation.WarehouseId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryLot>().WithMany().HasForeignKey(reservation => reservation.LotId).OnDelete(DeleteBehavior.Restrict);
     }
 }

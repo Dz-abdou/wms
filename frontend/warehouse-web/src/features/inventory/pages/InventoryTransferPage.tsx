@@ -28,6 +28,7 @@ import { ReloadableQuantityField } from "../../../shared/components/ReloadableQu
 import { getTransferCandidate } from "../api/inventoryApi";
 import { useCreateTransfer } from "../api/useInventory";
 import type {
+  InventoryLotStock,
   InventoryTransferInput,
   InventoryTransferLineInput,
 } from "../api/inventoryTypes";
@@ -39,6 +40,7 @@ import {
 
 type TransferFormLine = InventoryTransferLineInput & {
   baseUnitOfMeasure?: string;
+  lotOptions?: InventoryLotStock[];
 };
 type TransferFormInput = Omit<InventoryTransferInput, "lines"> & {
   lines: TransferFormLine[];
@@ -95,6 +97,16 @@ export function InventoryTransferPage() {
           errors: [],
         },
         {
+          name: ["lines", rowIndex, "lotOptions"],
+          value: candidate.lots,
+          errors: [],
+        },
+        {
+          name: ["lines", rowIndex, "lotId"],
+          value: undefined,
+          errors: [],
+        },
+        {
           name: ["lines", rowIndex, "unitOfMeasure"],
           value: candidate.baseUnitOfMeasure,
           errors: [],
@@ -110,6 +122,24 @@ export function InventoryTransferPage() {
         },
       ]);
     }
+  }
+
+  function selectLot(rowIndex: number, lotId: string) {
+    const selected = lines[rowIndex]?.lotOptions?.find((lot) => lot.id === lotId);
+    if (!selected) return;
+    form.setFields([
+      { name: ["lines", rowIndex, "lotId"], value: lotId, errors: [] },
+      {
+        name: ["lines", rowIndex, "sourceQuantityInBase"],
+        value: selected.availableQuantityInBase,
+        errors: [],
+      },
+      {
+        name: ["lines", rowIndex, "sourceBalanceVersion"],
+        value: selected.balanceVersion,
+        errors: [],
+      },
+    ]);
   }
 
   const lineColumns = (
@@ -171,6 +201,36 @@ export function InventoryTransferPage() {
               />
             </Form.Item>
           </>
+        );
+      },
+    },
+    {
+      title: t("inventory.form.lot"),
+      key: "lot",
+      width: 220,
+      render: (_, row) => {
+        const line = lines[row.fieldName];
+        const product = products.data?.items.find(
+          (item) => item.id === line?.productId,
+        );
+        if (!product || product.lotControlMode === "None") return "—";
+        return (
+          <Form.Item
+            name={[row.fieldName, "lotId"]}
+            rules={[{ required: true, message: t("inventory.form.lotRequired") }]}
+            style={{ marginBottom: 0 }}
+          >
+            <Select
+              aria-label={t("inventory.form.lot")}
+              disabled={!line?.lotOptions}
+              onChange={(lotId) => selectLot(row.fieldName, lotId)}
+              options={line?.lotOptions?.map((lot) => ({
+                value: lot.id,
+                disabled: lot.availableQuantityInBase <= 0,
+                label: `${lot.number} — ${lot.availableQuantityInBase} ${line.baseUnitOfMeasure}`,
+              }))}
+            />
+          </Form.Item>
         );
       },
     },
@@ -248,12 +308,14 @@ export function InventoryTransferPage() {
           unitOfMeasure,
           sourceQuantityInBase,
           sourceBalanceVersion,
+          lotId,
         }) => ({
           productId,
           quantity,
           unitOfMeasure,
           sourceQuantityInBase,
           sourceBalanceVersion,
+          lotId,
         }),
       ),
     };
@@ -365,7 +427,7 @@ export function InventoryTransferPage() {
             columns={lineColumns}
             createRow={() => ({})}
             name="lines"
-            scroll={{ x: 1000 }}
+            scroll={{ x: 1220 }}
           />
           <FormPageActions
             cancelLabel={t("inventory.cancel")}

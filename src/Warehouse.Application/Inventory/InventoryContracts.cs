@@ -11,12 +11,15 @@ public enum InventoryAdjustmentDirection
     Decrease
 }
 
+public sealed record InventoryLotInput(Guid? LotId, string? LotNumber, DateOnly? ExpiresOn);
+
 public sealed record InventoryAdjustmentLineInput(
     Guid ProductId,
     Guid WarehouseId,
     decimal Quantity,
     InventoryAdjustmentDirection Direction,
-    string? UnitOfMeasure);
+    string? UnitOfMeasure,
+    InventoryLotInput? Lot = null);
 
 public sealed record InventoryAdjustmentInput(
     InventoryAdjustmentReason Reason,
@@ -29,7 +32,8 @@ public sealed record InventoryTransferLineInput(
     decimal Quantity,
     string? UnitOfMeasure,
     decimal SourceQuantityInBase,
-    int SourceBalanceVersion);
+    int SourceBalanceVersion,
+    Guid? LotId = null);
 
 public sealed record InventoryTransferInput(
     Guid SourceWarehouseId,
@@ -46,7 +50,17 @@ public sealed record InventoryTransferCandidateResponse(
     Guid ProductId,
     string BaseUnitOfMeasure,
     decimal AvailableQuantityInBase,
-    int SourceBalanceVersion);
+    int SourceBalanceVersion,
+    IReadOnlyList<InventoryLotStockResponse> Lots);
+
+public sealed record InventoryLotStockResponse(
+    Guid Id,
+    string Number,
+    DateOnly? ExpiresOn,
+    decimal OnHandQuantityInBase,
+    decimal ReservedQuantityInBase,
+    decimal AvailableQuantityInBase,
+    int BalanceVersion);
 
 public sealed record InventoryBalanceResponse(
     Guid ProductId,
@@ -67,6 +81,8 @@ public sealed record InventoryOverviewItemResponse(
     decimal ReservedQuantity,
     decimal AvailableQuantity,
     string BaseUnitOfMeasure,
+    Guid? LotId,
+    string? LotNumber,
     DateTime UpdatedAtUtc);
 
 public sealed record InventoryAdjustmentResponse(
@@ -111,6 +127,8 @@ public sealed record InventoryAdjustmentLineResponse(
     decimal QuantityDeltaInUnit,
     decimal QuantityDelta,
     decimal BalanceAfter,
+    Guid? LotId,
+    string? LotNumber,
     DateTime CreatedAtUtc)
 {
     public int LineNumber { get; init; }
@@ -139,6 +157,8 @@ public sealed record InventoryMovementResponse(
     decimal QuantityDeltaInUnit,
     decimal QuantityDelta,
     decimal BalanceAfter,
+    Guid? LotId,
+    string? LotNumber,
     DateTime CreatedAtUtc);
 
 public sealed record InventoryTransferListQuery(
@@ -186,6 +206,8 @@ public sealed record InventoryTransferLineResponse(
     string UnitOfMeasure,
     decimal QuantityInUnit,
     decimal QuantityInBaseUnit,
+    Guid? LotId,
+    string? LotNumber,
     Guid TransferOutMovementId,
     decimal SourceBalanceAfter,
     Guid TransferInMovementId,
@@ -237,6 +259,8 @@ public sealed record InventoryAllocationListItemResponse(
     Guid CustomerId,
     string CustomerCode,
     string CustomerName,
+    Guid? LotId,
+    string? LotNumber,
     string BusinessObjectType,
     Guid BusinessObjectId,
     string BusinessObjectCode,
@@ -247,7 +271,8 @@ public sealed record CycleCountLineInput(
     decimal SystemQuantityInBase,
     int SystemBalanceVersion,
     string? CountedUnitOfMeasure,
-    decimal CountedQuantityInUnit);
+    decimal CountedQuantityInUnit,
+    Guid? LotId = null);
 
 public sealed record CycleCountInput(
     Guid WarehouseId,
@@ -261,7 +286,8 @@ public sealed record CycleCountCandidateResponse(
     string ProductName,
     string BaseUnitOfMeasure,
     decimal SystemQuantityInBase,
-    int SystemBalanceVersion);
+    int SystemBalanceVersion,
+    IReadOnlyList<InventoryLotStockResponse> Lots);
 
 public sealed record CycleCountCandidateQuery(Guid WarehouseId, Guid ProductId);
 
@@ -308,4 +334,6 @@ public sealed record CycleCountLineResponse(
     decimal CountedQuantityInUnit,
     decimal CountedQuantityInBase,
     decimal VarianceQuantityInBase,
+    Guid? LotId,
+    string? LotNumber,
     Guid? InventoryMovementId);

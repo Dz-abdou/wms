@@ -106,6 +106,7 @@ public sealed class CycleCountLine : PersistentEntity
         Guid cycleCountId,
         int lineNumber,
         Guid productId,
+        Guid? lotId,
         decimal systemQuantityInBase,
         int systemBalanceVersion,
         string countedUnitOfMeasure,
@@ -120,6 +121,7 @@ public sealed class CycleCountLine : PersistentEntity
         CycleCountId = cycleCountId;
         LineNumber = lineNumber;
         ProductId = productId;
+        LotId = lotId;
         SystemQuantityInBase = systemQuantityInBase;
         SystemBalanceVersion = systemBalanceVersion;
         CountedUnitOfMeasure = countedUnitOfMeasure;
@@ -133,6 +135,8 @@ public sealed class CycleCountLine : PersistentEntity
     public int LineNumber { get; private set; }
 
     public Guid ProductId { get; private set; }
+
+    public Guid? LotId { get; private set; }
 
     public decimal SystemQuantityInBase { get; private set; }
 
@@ -152,6 +156,31 @@ public sealed class CycleCountLine : PersistentEntity
         Guid cycleCountId,
         int lineNumber,
         Guid productId,
+        decimal systemQuantityInBase,
+        int systemBalanceVersion,
+        string? countedUnitOfMeasure,
+        decimal countedQuantityInUnit,
+        decimal countedQuantityInBase,
+        DateTime createdAtUtc,
+        Guid? actorUserId = null) =>
+        Create(
+            cycleCountId,
+            lineNumber,
+            productId,
+            null,
+            systemQuantityInBase,
+            systemBalanceVersion,
+            countedUnitOfMeasure,
+            countedQuantityInUnit,
+            countedQuantityInBase,
+            createdAtUtc,
+            actorUserId);
+
+    public static CycleCountLine Create(
+        Guid cycleCountId,
+        int lineNumber,
+        Guid productId,
+        Guid? lotId,
         decimal systemQuantityInBase,
         int systemBalanceVersion,
         string? countedUnitOfMeasure,
@@ -181,6 +210,7 @@ public sealed class CycleCountLine : PersistentEntity
             cycleCountId,
             lineNumber,
             productId,
+            lotId,
             systemQuantityInBase,
             systemBalanceVersion,
             ProductUnitOfMeasure.NormalizeUnitOfMeasure(countedUnitOfMeasure),

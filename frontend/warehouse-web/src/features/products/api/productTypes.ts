@@ -24,10 +24,13 @@ export type Product = {
   unitConversions: ProductUnitConversion[];
   measurements: ProductMeasurements | null;
   categoryId: string | null;
+  lotControlMode: LotControlMode;
   isActive: boolean;
   createdAtUtc: string;
   updatedAtUtc: string;
 };
+
+export type LotControlMode = "None" | "Lot" | "LotAndExpiry";
 
 export type ProductCategory = {
   id: string;
@@ -65,6 +68,7 @@ export type ProductFormValues = {
   description?: string;
   baseUnitOfMeasure: string;
   categoryId?: string;
+  lotControlMode: LotControlMode;
   unitConversions: ProductUnitConversion[];
   measurements?: ProductMeasurements;
 };

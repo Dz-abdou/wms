@@ -62,6 +62,11 @@ export function CycleCountDetailPage() {
         `${line.systemQuantityInBase} ${line.baseUnitOfMeasure}`,
     },
     {
+      title: t("inventory.table.lot"),
+      key: "lot",
+      render: (_, line) => line.lotNumber ?? "—",
+    },
+    {
       title: t("inventory.cycleCounts.countedQuantity"),
       key: "countedQuantity",
       render: (_, line) =>

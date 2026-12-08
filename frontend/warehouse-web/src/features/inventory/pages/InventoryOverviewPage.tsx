@@ -54,6 +54,12 @@ export function InventoryOverviewPage() {
       render: (_, item) => `${item.warehouseCode} — ${item.warehouseName}`,
     },
     {
+      title: t("inventory.table.lot"),
+      key: "lot",
+      width: 150,
+      render: (_, item) => item.lotNumber ?? "—",
+    },
+    {
       title: t("inventory.table.onHand"),
       dataIndex: "quantity",
       width: 130,

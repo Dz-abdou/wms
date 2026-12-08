@@ -67,6 +67,11 @@ export function GoodsReceiptDetailPage() {
       render: (_, line) => `${line.acceptedQuantity} ${line.unitOfMeasure}`,
     },
     {
+      title: t("receiving.lot"),
+      key: "lot",
+      render: (_, line) => line.lotNumber ?? "—",
+    },
+    {
       title: t("receiving.baseQuantity"),
       dataIndex: "acceptedQuantityInBaseUnit",
       key: "acceptedQuantityInBaseUnit",

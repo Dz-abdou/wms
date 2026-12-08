@@ -64,6 +64,11 @@ export function InventoryTransferDetailPage() {
       dataIndex: "quantityInBaseUnit",
     },
     {
+      title: t("inventory.table.lot"),
+      key: "lot",
+      render: (_, line) => line.lotNumber ?? "—",
+    },
+    {
       title: t("inventory.transfers.sourceBalanceAfter"),
       dataIndex: "sourceBalanceAfter",
     },

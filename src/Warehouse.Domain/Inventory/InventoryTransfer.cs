@@ -117,6 +117,7 @@ public sealed class InventoryTransferLine : PersistentEntity
         Guid inventoryTransferId,
         int lineNumber,
         Guid productId,
+        Guid? lotId,
         string unitOfMeasure,
         decimal quantityInUnit,
         decimal quantityInBaseUnit,
@@ -129,6 +130,7 @@ public sealed class InventoryTransferLine : PersistentEntity
         InventoryTransferId = inventoryTransferId;
         LineNumber = lineNumber;
         ProductId = productId;
+        LotId = lotId;
         UnitOfMeasure = unitOfMeasure;
         QuantityInUnit = quantityInUnit;
         QuantityInBaseUnit = quantityInBaseUnit;
@@ -139,6 +141,8 @@ public sealed class InventoryTransferLine : PersistentEntity
     public int LineNumber { get; private set; }
 
     public Guid ProductId { get; private set; }
+
+    public Guid? LotId { get; private set; }
 
     public string UnitOfMeasure { get; private set; } = null!;
 
@@ -154,6 +158,27 @@ public sealed class InventoryTransferLine : PersistentEntity
         Guid inventoryTransferId,
         int lineNumber,
         Guid productId,
+        string? unitOfMeasure,
+        decimal quantityInUnit,
+        decimal quantityInBaseUnit,
+        DateTime createdAtUtc,
+        Guid? actorUserId = null) =>
+        Create(
+            inventoryTransferId,
+            lineNumber,
+            productId,
+            null,
+            unitOfMeasure,
+            quantityInUnit,
+            quantityInBaseUnit,
+            createdAtUtc,
+            actorUserId);
+
+    public static InventoryTransferLine Create(
+        Guid inventoryTransferId,
+        int lineNumber,
+        Guid productId,
+        Guid? lotId,
         string? unitOfMeasure,
         decimal quantityInUnit,
         decimal quantityInBaseUnit,
@@ -180,6 +205,7 @@ public sealed class InventoryTransferLine : PersistentEntity
             inventoryTransferId,
             lineNumber,
             productId,
+            lotId,
             ProductUnitOfMeasure.NormalizeUnitOfMeasure(unitOfMeasure),
             quantityInUnit,
             quantityInBaseUnit,

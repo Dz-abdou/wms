@@ -48,7 +48,8 @@ public sealed class ProductService(IWarehouseDbContext dbContext, TimeProvider t
             ToMeasurements(input.Measurements),
             UtcNow(),
             currentUser.UserId,
-            input.CategoryId);
+            input.CategoryId,
+            input.LotControlMode);
 
         await EnsureSkuIsAvailableAsync(product.Sku, null, cancellationToken);
         dbContext.Products.Add(product);
@@ -76,7 +77,8 @@ public sealed class ProductService(IWarehouseDbContext dbContext, TimeProvider t
             ToMeasurements(input.Measurements),
             UtcNow(),
             currentUser.UserId,
-            input.CategoryId);
+            input.CategoryId,
+            input.LotControlMode);
         await SaveProductAsync(product.Sku, cancellationToken);
 
         return ToResponse(product);
@@ -204,6 +206,7 @@ public sealed class ProductService(IWarehouseDbContext dbContext, TimeProvider t
             : null,
         product.IsActive,
         product.CategoryId,
+        product.LotControlMode,
         product.CreatedAtUtc,
         product.UpdatedAtUtc);
 }

@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using Warehouse.Application.Common.Pagination;
+using Warehouse.Application.Inventory;
 
 namespace Warehouse.Application.Receiving;
 
@@ -9,7 +11,7 @@ public sealed record GoodsReceiptListQuery(
     string? PurchaseOrderNumber = null,
     Guid? WarehouseId = null) : IPagedRequest;
 
-public sealed record GoodsReceiptLineInput(Guid PurchaseOrderLineId, decimal AcceptedQuantity);
+public sealed record GoodsReceiptLineInput(Guid PurchaseOrderLineId, decimal AcceptedQuantity, InventoryLotInput? Lot = null);
 
 public sealed record GoodsReceiptInput(
     Guid PurchaseOrderId,
@@ -64,6 +66,8 @@ public sealed record GoodsReceiptLineResponse(
     decimal AcceptedQuantity,
     decimal AcceptedQuantityInBaseUnit,
     decimal ConversionFactorToBaseUnit,
+    Guid? LotId,
+    string? LotNumber,
     Guid InventoryMovementId);
 
 public sealed record GoodsReceiptCandidateResponse(
@@ -81,6 +85,8 @@ public sealed record GoodsReceiptCandidateLineResponse(
     int LineNumber,
     string ProductSku,
     string ProductName,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))]
+    Warehouse.Domain.Products.LotControlMode LotControlMode,
     string UnitOfMeasure,
     decimal OrderedQuantity,
     decimal ReceivedQuantity,

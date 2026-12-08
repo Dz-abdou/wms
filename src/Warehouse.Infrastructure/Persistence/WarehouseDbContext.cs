@@ -50,6 +50,8 @@ public sealed class WarehouseDbContext(DbContextOptions<WarehouseDbContext> opti
 
     public DbSet<InventoryBalance> InventoryBalances => Set<InventoryBalance>();
 
+    public DbSet<InventoryLot> InventoryLots => Set<InventoryLot>();
+
     public DbSet<InventoryReservation> InventoryReservations => Set<InventoryReservation>();
 
     public DbSet<InventoryAdjustment> InventoryAdjustments => Set<InventoryAdjustment>();

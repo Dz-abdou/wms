@@ -39,6 +39,7 @@ public sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsRe
             });
             line.WithOwner().HasForeignKey("GoodsReceiptId"); line.HasKey(item => item.Id);
             line.Property(item => item.PurchaseOrderLineId).HasColumnType("uuid").IsRequired(); line.Property(item => item.PurchaseOrderLineNumber).IsRequired(); line.Property(item => item.ProductId).HasColumnType("uuid").IsRequired();
+            line.Property(item => item.LotId).HasColumnType("uuid");
             line.Property(item => item.ProductSku).HasMaxLength(64).IsRequired(); line.Property(item => item.ProductName).HasMaxLength(256).IsRequired(); line.Property(item => item.UnitOfMeasure).HasMaxLength(16).IsRequired();
             line.Property(item => item.AcceptedQuantity).HasPrecision(18, 6).IsRequired(); line.Property(item => item.AcceptedQuantityInBaseUnit).HasPrecision(18, 6).IsRequired(); line.Property(item => item.ConversionFactorToBaseUnit).HasPrecision(18, 6).IsRequired(); line.Property(item => item.InventoryMovementId).HasColumnType("uuid").IsRequired();
             line.HasIndex("GoodsReceiptId", nameof(GoodsReceiptLine.PurchaseOrderLineId)).IsUnique();
@@ -46,6 +47,10 @@ public sealed class GoodsReceiptConfiguration : IEntityTypeConfiguration<GoodsRe
             line.HasOne<InventoryMovement>()
                 .WithMany()
                 .HasForeignKey(item => item.InventoryMovementId)
+                .OnDelete(DeleteBehavior.Restrict);
+            line.HasOne<InventoryLot>()
+                .WithMany()
+                .HasForeignKey(item => item.LotId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
         builder.Navigation(receipt => receipt.Lines).HasField("lines").UsePropertyAccessMode(PropertyAccessMode.Field);

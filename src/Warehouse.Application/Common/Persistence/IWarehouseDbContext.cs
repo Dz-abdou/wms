@@ -22,6 +22,8 @@ public interface IWarehouseDbContext
 
     DbSet<InventoryBalance> InventoryBalances { get; }
 
+    DbSet<InventoryLot> InventoryLots { get; }
+
     DbSet<InventoryReservation> InventoryReservations { get; }
 
     DbSet<InventoryAdjustment> InventoryAdjustments { get; }

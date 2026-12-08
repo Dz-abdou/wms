@@ -38,6 +38,12 @@ export function InventoryAllocationListPage() {
         item.allocatedQuantityInBase + " " + item.baseUnitOfMeasure,
     },
     {
+      title: t("inventory.table.lot"),
+      key: "lot",
+      width: 140,
+      render: (_, item) => item.lotNumber ?? "—",
+    },
+    {
       title: t("inventory.allocations.table.customer"),
       key: "customer",
       width: 260,

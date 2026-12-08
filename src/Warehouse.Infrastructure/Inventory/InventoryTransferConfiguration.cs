@@ -54,6 +54,7 @@ public sealed class InventoryTransferLineConfiguration : IEntityTypeConfiguratio
         builder.HasKey(line => line.Id);
         builder.Property(line => line.InventoryTransferId).HasColumnType("uuid").IsRequired();
         builder.Property(line => line.ProductId).HasColumnType("uuid").IsRequired();
+        builder.Property(line => line.LotId).HasColumnType("uuid");
         builder.Property(line => line.LineNumber).IsRequired();
         builder.Property(line => line.UnitOfMeasure).HasMaxLength(ProductUnitOfMeasure.MaxCodeLength).IsRequired();
         builder.Property(line => line.QuantityInUnit).HasPrecision(18, 3).IsRequired();
@@ -65,7 +66,7 @@ public sealed class InventoryTransferLineConfiguration : IEntityTypeConfiguratio
         builder.Property(line => line.CreatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(line => line.UpdatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.HasIndex(line => new { line.InventoryTransferId, line.LineNumber }).IsUnique();
-        builder.HasIndex(line => new { line.InventoryTransferId, line.ProductId }).IsUnique();
+        builder.HasIndex(line => new { line.InventoryTransferId, line.ProductId, line.LotId }).IsUnique();
         builder.HasIndex(line => line.TransferOutMovementId).IsUnique().HasFilter("\"TransferOutMovementId\" IS NOT NULL");
         builder.HasIndex(line => line.TransferInMovementId).IsUnique().HasFilter("\"TransferInMovementId\" IS NOT NULL");
         builder.HasOne<InventoryTransfer>()
@@ -75,6 +76,10 @@ public sealed class InventoryTransferLineConfiguration : IEntityTypeConfiguratio
         builder.HasOne<Product>()
             .WithMany()
             .HasForeignKey(line => line.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryLot>()
+            .WithMany()
+            .HasForeignKey(line => line.LotId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<InventoryMovement>()
             .WithMany()

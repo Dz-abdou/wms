@@ -45,6 +45,7 @@ public sealed class CycleCountLineConfiguration : IEntityTypeConfiguration<Cycle
         builder.HasKey(line => line.Id);
         builder.Property(line => line.CycleCountId).HasColumnType("uuid").IsRequired();
         builder.Property(line => line.ProductId).HasColumnType("uuid").IsRequired();
+        builder.Property(line => line.LotId).HasColumnType("uuid");
         builder.Property(line => line.LineNumber).IsRequired();
         builder.Property(line => line.SystemQuantityInBase).HasPrecision(18, 3).IsRequired();
         builder.Property(line => line.SystemBalanceVersion).IsRequired();
@@ -58,7 +59,7 @@ public sealed class CycleCountLineConfiguration : IEntityTypeConfiguration<Cycle
         builder.Property(line => line.CreatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(line => line.UpdatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.HasIndex(line => new { line.CycleCountId, line.LineNumber }).IsUnique();
-        builder.HasIndex(line => new { line.CycleCountId, line.ProductId }).IsUnique();
+        builder.HasIndex(line => new { line.CycleCountId, line.ProductId, line.LotId }).IsUnique();
         builder.HasIndex(line => line.InventoryMovementId).IsUnique().HasFilter("\"InventoryMovementId\" IS NOT NULL");
         builder.HasOne<CycleCount>()
             .WithMany()
@@ -67,6 +68,10 @@ public sealed class CycleCountLineConfiguration : IEntityTypeConfiguration<Cycle
         builder.HasOne<Product>()
             .WithMany()
             .HasForeignKey(line => line.ProductId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryLot>()
+            .WithMany()
+            .HasForeignKey(line => line.LotId)
             .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<InventoryMovement>()
             .WithMany()

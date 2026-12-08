@@ -3,6 +3,7 @@ using Warehouse.Api.Auth;
 using Warehouse.Api.Endpoints;
 using Warehouse.Application.Common.Errors;
 using Warehouse.Application.Common.Numbering;
+using Warehouse.Application.Inventory;
 using Warehouse.Application.Receiving;
 
 namespace Warehouse.Api.Endpoints.Receiving;
@@ -51,6 +52,17 @@ public sealed class GoodsReceiptExceptionEndpointFilter : IEndpointFilter
         catch (GoodsReceiptPurchaseOrderLineUnavailableException exception)
         {
             return Results.ValidationProblem(new Dictionary<string, string[]> { [exception.PropertyName] = [exception.Message] }, statusCode: 422, extensions: new Dictionary<string, object?> { ["code"] = ApiErrorCodes.GoodsReceiptPurchaseOrderLineUnavailable, ["errorCodes"] = new Dictionary<string, string[]> { [exception.PropertyName] = [ApiErrorCodes.GoodsReceiptPurchaseOrderLineUnavailable] } });
+        }
+        catch (InventoryLotValidationException exception)
+        {
+            return Results.ValidationProblem(
+                new Dictionary<string, string[]> { [exception.PropertyName] = [exception.Message] },
+                statusCode: 422,
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = exception.ErrorCode,
+                    ["errorCodes"] = new Dictionary<string, string[]> { [exception.PropertyName] = [exception.ErrorCode] }
+                });
         }
     }
     private static IResult Problem(int status, string title, string detail, string code) => Results.Problem(statusCode: status, title: title, detail: detail, extensions: new Dictionary<string, object?> { ["code"] = code });

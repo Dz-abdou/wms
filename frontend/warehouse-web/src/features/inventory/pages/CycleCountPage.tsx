@@ -30,6 +30,7 @@ import { useCreateCycleCount } from "../api/useInventory";
 import type {
   CycleCountInput,
   CycleCountLineInput,
+  InventoryLotStock,
 } from "../api/inventoryTypes";
 import {
   fractionalBaseUnitCodes,
@@ -37,12 +38,14 @@ import {
   inventoryRoutes,
 } from "../inventoryConstants";
 
+type CycleCountFormLine = CycleCountLineInput & { lotOptions?: InventoryLotStock[] };
+type CycleCountFormInput = Omit<CycleCountInput, "lines"> & { lines: CycleCountFormLine[] };
 type CycleCountRow = object;
 
 export function CycleCountPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const [form] = Form.useForm<CycleCountInput>();
+  const [form] = Form.useForm<CycleCountFormInput>();
   const products = useProducts({ page: 1, pageSize: inventoryPageSize });
   const warehouses = useWarehouses({ page: 1, pageSize: inventoryPageSize });
   const feedback = useApiFeedback();
@@ -51,7 +54,7 @@ export function CycleCountPage() {
     inventoryRoutes.cycleCounts,
   );
   const selectedWarehouseId = Form.useWatch("warehouseId", form);
-  const lines: CycleCountLineInput[] = Form.useWatch("lines", form) ?? [];
+  const lines: CycleCountFormLine[] = Form.useWatch("lines", form) ?? [];
 
   const productOptions = products.data?.items
     .filter((product) => product.isActive)
@@ -95,6 +98,16 @@ export function CycleCountPage() {
           value: undefined,
           errors: [],
         },
+        {
+          name: ["lines", rowIndex, "lotOptions"],
+          value: candidate.lots,
+          errors: [],
+        },
+        {
+          name: ["lines", rowIndex, "lotId"],
+          value: undefined,
+          errors: [],
+        },
       ]);
     } catch (error) {
       form.setFields([
@@ -106,6 +119,24 @@ export function CycleCountPage() {
         },
       ]);
     }
+  }
+
+  function selectLot(rowIndex: number, lotId: string) {
+    const selected = lines[rowIndex]?.lotOptions?.find((lot) => lot.id === lotId);
+    if (!selected) return;
+    form.setFields([
+      { name: ["lines", rowIndex, "lotId"], value: lotId, errors: [] },
+      {
+        name: ["lines", rowIndex, "systemQuantityInBase"],
+        value: selected.onHandQuantityInBase,
+        errors: [],
+      },
+      {
+        name: ["lines", rowIndex, "systemBalanceVersion"],
+        value: selected.balanceVersion,
+        errors: [],
+      },
+    ]);
   }
 
   const lineColumns = (
@@ -167,6 +198,35 @@ export function CycleCountPage() {
               <Input />
             </Form.Item>
           </>
+        );
+      },
+    },
+    {
+      title: t("inventory.form.lot"),
+      key: "lot",
+      width: 220,
+      render: (_, row) => {
+        const line = lines[row.fieldName];
+        const product = products.data?.items.find(
+          (item) => item.id === line?.productId,
+        );
+        if (!product || product.lotControlMode === "None") return "—";
+        return (
+          <Form.Item
+            name={[row.fieldName, "lotId"]}
+            rules={[{ required: true, message: t("inventory.form.lotRequired") }]}
+            style={{ marginBottom: 0 }}
+          >
+            <Select
+              aria-label={t("inventory.form.lot")}
+              disabled={!line?.lotOptions}
+              onChange={(lotId) => selectLot(row.fieldName, lotId)}
+              options={line?.lotOptions?.map((lot) => ({
+                value: lot.id,
+                label: `${lot.number} — ${lot.onHandQuantityInBase} ${product.baseUnitOfMeasure}`,
+              }))}
+            />
+          </Form.Item>
         );
       },
     },
@@ -240,9 +300,29 @@ export function CycleCountPage() {
     },
   ];
 
-  async function submit(input: CycleCountInput) {
+  async function submit(input: CycleCountFormInput) {
+    const cycleCountInput: CycleCountInput = {
+      ...input,
+      lines: input.lines.map(
+        ({
+          productId,
+          systemQuantityInBase,
+          systemBalanceVersion,
+          countedUnitOfMeasure,
+          countedQuantityInUnit,
+          lotId,
+        }) => ({
+          productId,
+          systemQuantityInBase,
+          systemBalanceVersion,
+          countedUnitOfMeasure,
+          countedQuantityInUnit,
+          lotId,
+        }),
+      ),
+    };
     try {
-      const result = await createCycleCount.mutateAsync(input);
+      const result = await createCycleCount.mutateAsync(cycleCountInput);
       navigate(inventoryRoutes.cycleCountDetail(result.id));
     } catch (error) {
       if (!applyServerFieldErrors(form, error, t, "errors.validationFailed")) {
@@ -322,7 +402,7 @@ export function CycleCountPage() {
             columns={lineColumns}
             createRow={() => ({})}
             name="lines"
-            scroll={{ x: 1060 }}
+            scroll={{ x: 1280 }}
           />
           <FormPageActions
             cancelLabel={t("inventory.cancel")}

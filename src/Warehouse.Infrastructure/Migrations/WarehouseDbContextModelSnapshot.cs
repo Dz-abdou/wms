@@ -539,6 +539,9 @@ namespace Warehouse.Infrastructure.Migrations
                     b.Property<int>("LineNumber")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("LotId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
@@ -565,12 +568,14 @@ namespace Warehouse.Infrastructure.Migrations
                         .IsUnique()
                         .HasFilter("\"InventoryMovementId\" IS NOT NULL");
 
+                    b.HasIndex("LotId");
+
                     b.HasIndex("ProductId");
 
                     b.HasIndex("CycleCountId", "LineNumber")
                         .IsUnique();
 
-                    b.HasIndex("CycleCountId", "ProductId")
+                    b.HasIndex("CycleCountId", "ProductId", "LotId")
                         .IsUnique();
 
                     b.ToTable("CycleCountLines", null, t =>
@@ -648,6 +653,9 @@ namespace Warehouse.Infrastructure.Migrations
                     b.Property<Guid?>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("LotId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
@@ -670,12 +678,56 @@ namespace Warehouse.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ProductId", "WarehouseId")
+                    b.HasIndex("LotId");
+
+                    b.HasIndex("ProductId", "WarehouseId", "LotId")
                         .IsUnique();
 
                     b.ToTable("InventoryBalances", null, t =>
                         {
                             t.HasCheckConstraint("CK_InventoryBalances_Quantity_NonNegative", "\"Quantity\" >= 0");
+                        });
+                });
+
+            modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryLot", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ExpiresOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("UpdatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "ExpiresOn");
+
+                    b.HasIndex("ProductId", "Number")
+                        .IsUnique();
+
+                    b.ToTable("InventoryLots", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryLots_Number_NotBlank", "btrim(\"Number\") <> ''");
                         });
                 });
 
@@ -709,6 +761,9 @@ namespace Warehouse.Infrastructure.Migrations
 
                     b.Property<int?>("LineNumber")
                         .HasColumnType("integer");
+
+                    b.Property<Guid?>("LotId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
@@ -750,10 +805,14 @@ namespace Warehouse.Infrastructure.Migrations
 
                     b.HasIndex("InventoryTransferId");
 
+                    b.HasIndex("LotId");
+
                     b.HasIndex("InventoryAdjustmentId", "LineNumber")
                         .IsUnique();
 
                     b.HasIndex("ProductId", "WarehouseId", "CreatedAtUtc");
+
+                    b.HasIndex("ProductId", "WarehouseId", "LotId", "CreatedAtUtc");
 
                     b.ToTable("InventoryMovements", null, t =>
                         {
@@ -778,6 +837,9 @@ namespace Warehouse.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LotId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("ProductId")
@@ -814,12 +876,14 @@ namespace Warehouse.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LotId");
+
                     b.HasIndex("WarehouseId");
 
-                    b.HasIndex("SalesOrderId", "SalesOrderLineId")
+                    b.HasIndex("SalesOrderId", "SalesOrderLineId", "LotId")
                         .IsUnique();
 
-                    b.HasIndex("ProductId", "WarehouseId", "Status");
+                    b.HasIndex("ProductId", "WarehouseId", "LotId", "Status");
 
                     b.ToTable("InventoryReservations", null, t =>
                         {
@@ -905,6 +969,9 @@ namespace Warehouse.Infrastructure.Migrations
                     b.Property<int>("LineNumber")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("LotId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ProductId")
                         .HasColumnType("uuid");
 
@@ -935,6 +1002,8 @@ namespace Warehouse.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("LotId");
+
                     b.HasIndex("ProductId");
 
                     b.HasIndex("TransferInMovementId")
@@ -948,7 +1017,7 @@ namespace Warehouse.Infrastructure.Migrations
                     b.HasIndex("InventoryTransferId", "LineNumber")
                         .IsUnique();
 
-                    b.HasIndex("InventoryTransferId", "ProductId")
+                    b.HasIndex("InventoryTransferId", "ProductId", "LotId")
                         .IsUnique();
 
                     b.ToTable("InventoryTransferLines", null, t =>
@@ -1120,6 +1189,11 @@ namespace Warehouse.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<int>("LotControlMode")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -1835,6 +1909,28 @@ namespace Warehouse.Infrastructure.Migrations
                         .HasForeignKey("InventoryMovementId")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("Warehouse.Domain.Inventory.InventoryLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Warehouse.Domain.Products.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryBalance", b =>
+                {
+                    b.HasOne("Warehouse.Domain.Inventory.InventoryLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryLot", b =>
+                {
                     b.HasOne("Warehouse.Domain.Products.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
@@ -1863,10 +1959,20 @@ namespace Warehouse.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("InventoryTransferId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Warehouse.Domain.Inventory.InventoryLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Warehouse.Domain.Inventory.InventoryReservation", b =>
                 {
+                    b.HasOne("Warehouse.Domain.Inventory.InventoryLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Warehouse.Domain.Products.Product", null)
                         .WithMany()
                         .HasForeignKey("ProductId")
@@ -1908,6 +2014,11 @@ namespace Warehouse.Infrastructure.Migrations
                         .HasForeignKey("InventoryTransferId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Warehouse.Domain.Inventory.InventoryLot", null)
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Warehouse.Domain.Products.Product", null)
                         .WithMany()
@@ -2234,6 +2345,9 @@ namespace Warehouse.Infrastructure.Migrations
                             b1.Property<Guid>("InventoryMovementId")
                                 .HasColumnType("uuid");
 
+                            b1.Property<Guid?>("LotId")
+                                .HasColumnType("uuid");
+
                             b1.Property<Guid>("ProductId")
                                 .HasColumnType("uuid");
 
@@ -2263,6 +2377,8 @@ namespace Warehouse.Infrastructure.Migrations
                             b1.HasIndex("InventoryMovementId")
                                 .IsUnique();
 
+                            b1.HasIndex("LotId");
+
                             b1.HasIndex("GoodsReceiptId", "PurchaseOrderLineId")
                                 .IsUnique();
 
@@ -2281,6 +2397,11 @@ namespace Warehouse.Infrastructure.Migrations
                                 .HasForeignKey("InventoryMovementId")
                                 .OnDelete(DeleteBehavior.Restrict)
                                 .IsRequired();
+
+                            b1.HasOne("Warehouse.Domain.Inventory.InventoryLot", null)
+                                .WithMany()
+                                .HasForeignKey("LotId")
+                                .OnDelete(DeleteBehavior.Restrict);
                         });
 
                     b.Navigation("Lines");
