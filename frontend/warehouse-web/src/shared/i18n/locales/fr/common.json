@@ -25,6 +25,7 @@
     "goodsReceipts": "Réceptions de marchandises",
     "inventory": "Stock",
     "inventoryOverview": "Vue d’ensemble du stock",
+    "allocations": "Allocations",
     "movementHistory": "Historique des mouvements",
     "adjustments": "Ajustements",
     "cycleCounts": "Inventaires tournants",
@@ -121,7 +122,7 @@
       "admin.user_invalid": "Les informations ne respectent pas les exigences du compte.",
       "admin.self_management_forbidden": "Vous ne pouvez pas modifier votre propre compte depuis cette page.",
       "inventory.invalid_unit_of_measure": "Cette unité n’est pas valide pour le produit sélectionné.",
-      "inventory.insufficient_stock": "La quantité dépasse le stock disponible dans {{warehouse}}. Disponible : {{availableQuantity}} {{baseUnitOfMeasure}}.",
+      "inventory.insufficient_stock": "La quantité dépasse le stock disponible dans {{warehouse}}. Stock physique : {{onHandQuantity}} {{baseUnitOfMeasure}} ; réservé : {{reservedQuantity}} {{baseUnitOfMeasure}} ; disponible : {{availableQuantity}} {{baseUnitOfMeasure}}.",
       "inventory.adjustment_not_found": "L’ajustement de stock est introuvable.",
       "inventory.cycle_count_not_found": "L’inventaire tournant est introuvable.",
       "inventory.cycle_count_stale_balance": "Le stock a changé. La quantité système actuelle est de {{currentQuantityInBase}} {{baseUnitOfMeasure}}. Rechargez cette ligne.",
@@ -137,7 +138,8 @@
       "sales_order.quantity_unit_invalid": "La quantité ou l’unité de mesure n’est pas valide pour ce produit.",
       "sales_order.immutable": "Seules les commandes clients à l’état brouillon peuvent être modifiées.",
       "sales_order.concurrency_conflict": "Cette commande client a été modifiée par un autre utilisateur. Rechargez-la avant de réessayer.",
-      "sales_order.invalid_transition": "Cette commande client ne peut pas effectuer ce changement de statut."
+      "sales_order.invalid_transition": "Cette commande client ne peut pas effectuer ce changement de statut.",
+      "sales_order.allocation_unavailable": "Aucun stock supplémentaire n’est actuellement disponible pour l’allocation."
     }
   },
   "products": {
@@ -615,6 +617,8 @@
     "status": {
       "draft": "Brouillon",
       "submitted": "Validée",
+      "partiallyAllocated": "Partiellement allouée",
+      "allocated": "Allouée",
       "cancelled": "Annulée"
     },
     "orders": {
@@ -641,6 +645,8 @@
       "unit": "Unité",
       "quantity": "Quantité",
       "baseQuantity": "Quantité de base",
+      "reservedQuantity": "Réservée",
+      "remainingQuantity": "Restante",
       "availableAtWarehouse": "Disponible",
       "reloadAvailability": "Recharger la disponibilité",
       "actions": "Actions",
@@ -656,6 +662,12 @@
       "addLine": "Ajouter une ligne",
       "removeLine": "Supprimer",
       "submit": "Valider",
+      "allocate": "Allouer",
+      "deallocate": "Libérer l’allocation",
+      "deallocateTitle": "Libérer l’allocation de la commande client",
+      "deallocateDescription": "Libérer tout le stock réservé pour cette commande client et la remettre au statut Soumise ?",
+      "allocateTitle": "Allouer la commande client",
+      "allocateDescription": "Réserver le stock actuellement disponible pour cette commande client ?",
       "submitTitle": "Valider la commande client",
       "submitDescription": "Valider cette commande client pour la prochaine étape d’exécution ?",
       "cancelOrder": "Annuler la commande client",
@@ -670,6 +682,8 @@
         "create": "La commande client n’a pas pu être créée.",
         "update": "La commande client n’a pas pu être modifiée.",
         "submit": "La commande client n’a pas pu être validée.",
+        "allocate": "La commande client n’a pas pu être allouée.",
+        "deallocate": "L’allocation de la commande client n’a pas pu être libérée.",
         "cancel": "La commande client n’a pas pu être annulée."
       }
     }
@@ -738,7 +752,27 @@
     "subtitle": "Effectuez un ajustement manuel et consultez l’historique des mouvements.",
     "adjustTitle": "Ajustement manuel",
     "overviewTitle": "Vue d’ensemble du stock",
-    "overviewSubtitle": "Consultez le stock disponible par produit et entrepôt.",
+    "overviewSubtitle": "Consultez le stock physique, alloué et disponible par produit et entrepôt.",
+    "allocations": {
+      "title": "Allocations",
+      "subtitle": "Consultez les allocations de stock actives et les documents qui les ont créées.",
+      "loading": "Chargement des allocations…",
+      "empty": "Aucune allocation de stock active n’existe.",
+      "table": {
+        "warehouse": "Entrepôt",
+        "product": "Produit",
+        "allocatedQuantity": "Quantité allouée",
+        "customer": "Client",
+        "businessObject": "Objet métier",
+        "allocatedAt": "Alloué le"
+      },
+      "businessObjects": {
+        "SalesOrder": "Commande client"
+      },
+      "errors": {
+        "load": "Les allocations de stock n’ont pas pu être chargées."
+      }
+    },
     "adjustmentsTitle": "Ajustements",
     "adjustmentsSubtitle": "Consultez les documents d’ajustement validés ou créez-en un nouveau.",
     "adjustmentDetailTitle": "Ajustement de stock",
@@ -800,7 +834,9 @@
       "externalReference": "Référence externe",
       "lines": "Lignes",
       "delta": "Variation",
-      "onHand": "Stock disponible",
+      "onHand": "Stock physique",
+      "reserved": "Alloué",
+      "available": "Disponible",
       "status": "Statut",
       "balanceAfter": "Stock après mouvement",
       "updated": "Dernière mise à jour",

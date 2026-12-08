@@ -197,6 +197,14 @@ export function ApplicationLayout() {
                   ),
                 },
                 {
+                  key: "inventory-allocations",
+                  label: (
+                    <Link to={inventoryRoutes.allocations}>
+                      {t("navigation.allocations")}
+                    </Link>
+                  ),
+                },
+                {
                   key: "inventory-movements",
                   label: (
                     <Link to={inventoryRoutes.movementHistory}>

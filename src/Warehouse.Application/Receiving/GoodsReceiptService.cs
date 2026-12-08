@@ -4,6 +4,7 @@ using Warehouse.Application.Common.Models;
 using Warehouse.Application.Common.Pagination;
 using Warehouse.Application.Common.Persistence;
 using Warehouse.Application.Common.Numbering;
+using Warehouse.Application.Inventory;
 using Warehouse.Domain.Inventory;
 using Warehouse.Domain.Purchasing;
 using Warehouse.Domain.Receiving;
@@ -11,7 +12,12 @@ using Warehouse.Domain.Numbering;
 
 namespace Warehouse.Application.Receiving;
 
-public sealed class GoodsReceiptService(IWarehouseDbContext db, TimeProvider clock, ICurrentUser user, IDocumentNumberService documentNumbers)
+public sealed class GoodsReceiptService(
+    IWarehouseDbContext db,
+    TimeProvider clock,
+    ICurrentUser user,
+    IDocumentNumberService documentNumbers,
+    InventoryStockService inventoryStock)
 {
     public async Task<PagedResult<GoodsReceiptListItemResponse>> GetListAsync(
         GoodsReceiptListQuery query,
@@ -138,10 +144,14 @@ public sealed class GoodsReceiptService(IWarehouseDbContext db, TimeProvider clo
                     if (orderLine is null) throw new GoodsReceiptPurchaseOrderLineUnavailableException(index);
                     var received = existing.GetValueOrDefault(orderLine.Id);
                     if (received + lineInput.AcceptedQuantity > orderLine.Quantity) throw new GoodsReceiptOverReceiptException(index);
-                    var balance = await db.InventoryBalances.SingleOrDefaultAsync(balance => balance.ProductId == orderLine.ProductId && balance.WarehouseId == receipt.WarehouseId, token) ?? InventoryBalance.Create(orderLine.ProductId, receipt.WarehouseId, now, actor);
-                    if (!db.InventoryBalances.Local.Contains(balance)) db.InventoryBalances.Add(balance);
                     var baseQuantity = lineInput.AcceptedQuantity * orderLine.ConversionFactorToBaseUnit;
-                    balance.ApplyAdjustment(baseQuantity, now, actor);
+                    var balance = await inventoryStock.ReceiveAsync(
+                        orderLine.ProductId,
+                        receipt.WarehouseId,
+                        baseQuantity,
+                        now,
+                        actor,
+                        token);
                     var movement = InventoryMovement.CreateGoodsReceipt(receipt.Id, orderLine.ProductId, receipt.WarehouseId, orderLine.PurchaseUnitOfMeasure, lineInput.AcceptedQuantity, baseQuantity, balance.Quantity, now, actor);
                     db.InventoryMovements.Add(movement);
                     receiptLines.Add(GoodsReceiptLine.Create(orderLine.Id, orderLine.LineNumber, orderLine.ProductId, orderLine.ProductSku, orderLine.ProductName, orderLine.PurchaseUnitOfMeasure, lineInput.AcceptedQuantity, orderLine.ConversionFactorToBaseUnit, movement.Id));

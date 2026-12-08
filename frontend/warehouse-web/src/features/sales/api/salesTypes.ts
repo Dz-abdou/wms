@@ -1,15 +1,20 @@
-export type SalesOrderStatus = "Draft" | "Submitted" | "Cancelled";
+export type SalesOrderStatus =
+  "Draft" | "Submitted" | "PartiallyAllocated" | "Allocated" | "Cancelled";
 
 export const salesOrderStatusTranslationKeys: Record<SalesOrderStatus, string> =
   {
     Draft: "sales.status.draft",
     Submitted: "sales.status.submitted",
+    PartiallyAllocated: "sales.status.partiallyAllocated",
+    Allocated: "sales.status.allocated",
     Cancelled: "sales.status.cancelled",
   };
 
 export const salesOrderStatusColors: Record<SalesOrderStatus, string> = {
   Draft: "gold",
   Submitted: "blue",
+  PartiallyAllocated: "orange",
+  Allocated: "green",
   Cancelled: "default",
 };
 
@@ -39,6 +44,8 @@ export type SalesOrderLine = SalesOrderLineInput & {
   productName: string;
   quantityInBaseUnit: number;
   conversionFactorToBaseUnit: number;
+  reservedQuantityInBase: number;
+  remainingQuantityInBase: number;
 };
 
 export type SalesOrderAddress = {

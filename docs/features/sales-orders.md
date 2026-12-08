@@ -2,7 +2,7 @@
 
 ## Status
 
-Hardening in progress on `features/sales-orders`; pending migration, verification, manual acceptance testing, and merge.
+Complete. Reservation and allocation are specified and implemented separately in [sales-order-allocation.md](sales-order-allocation.md).
 
 ## Goal
 

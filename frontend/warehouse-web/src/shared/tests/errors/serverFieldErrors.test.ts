@@ -21,6 +21,8 @@ describe("applyServerFieldErrors", () => {
       errorParameters: {
         "Lines[0].Quantity": [
           {
+            onHandQuantity: 5,
+            reservedQuantity: 2,
             availableQuantity: 3,
             baseUnitOfMeasure: "EA",
             warehouse: "MAIN — Main warehouse",
@@ -41,7 +43,7 @@ describe("applyServerFieldErrors", () => {
       {
         name: ["lines", 0, "quantity"],
         errors: [
-          "The quantity exceeds available stock in MAIN — Main warehouse. Available: 3 EA.",
+          "The quantity exceeds available stock in MAIN — Main warehouse. On hand: 5 EA; reserved: 2 EA; available: 3 EA.",
         ],
       },
     ]);

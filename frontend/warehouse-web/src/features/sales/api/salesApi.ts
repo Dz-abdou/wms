@@ -58,6 +58,18 @@ export function submitSalesOrder(id: string, version: number) {
     jsonRequest("PATCH", { version }),
   );
 }
+export function allocateSalesOrder(id: string, version: number) {
+  return requestJson<SalesOrder>(
+    salesApiPaths.allocate(id),
+    jsonRequest("PATCH", { version }),
+  );
+}
+export function deallocateSalesOrder(id: string, version: number) {
+  return requestJson<SalesOrder>(
+    salesApiPaths.deallocate(id),
+    jsonRequest("PATCH", { version }),
+  );
+}
 export function cancelSalesOrder(id: string, version: number, reason?: string) {
   return requestJson<SalesOrder>(
     salesApiPaths.cancel(id),

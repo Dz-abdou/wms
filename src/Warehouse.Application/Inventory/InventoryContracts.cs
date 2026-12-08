@@ -64,6 +64,8 @@ public sealed record InventoryOverviewItemResponse(
     string WarehouseCode,
     string WarehouseName,
     decimal Quantity,
+    decimal ReservedQuantity,
+    decimal AvailableQuantity,
     string BaseUnitOfMeasure,
     DateTime UpdatedAtUtc);
 
@@ -214,6 +216,31 @@ public sealed record InventoryOverviewQuery(
     Guid? WarehouseId = null,
     Guid? CategoryId = null,
     bool? IsActive = null) : IPagedRequest;
+
+public sealed record InventoryAllocationListQuery(
+    int Page = PaginationConstants.DefaultPage,
+    int PageSize = PaginationConstants.DefaultPageSize,
+    Guid? WarehouseId = null,
+    Guid? ProductId = null,
+    Guid? CustomerId = null) : IPagedRequest;
+
+public sealed record InventoryAllocationListItemResponse(
+    Guid ReservationId,
+    Guid ProductId,
+    string ProductSku,
+    string ProductName,
+    Guid WarehouseId,
+    string WarehouseCode,
+    string WarehouseName,
+    decimal AllocatedQuantityInBase,
+    string BaseUnitOfMeasure,
+    Guid CustomerId,
+    string CustomerCode,
+    string CustomerName,
+    string BusinessObjectType,
+    Guid BusinessObjectId,
+    string BusinessObjectCode,
+    DateTime AllocatedAtUtc);
 
 public sealed record CycleCountLineInput(
     Guid ProductId,

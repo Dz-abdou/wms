@@ -4,6 +4,7 @@ import {
   getAdjustment,
   getAdjustments,
   getInventoryOverview,
+  getInventoryAllocations,
   getMovementHistory,
   createCycleCount,
   getCycleCount,
@@ -17,6 +18,7 @@ import type {
   InventoryAdjustmentListQuery,
   InventoryMovementFilter,
   InventoryOverviewQuery,
+  InventoryAllocationListQuery,
   CycleCountInput,
   CycleCountListQuery,
   InventoryTransferInput,
@@ -29,6 +31,8 @@ export const inventoryKeys = {
     [...inventoryKeys.all, "movements", filter] as const,
   overview: (query: InventoryOverviewQuery) =>
     [...inventoryKeys.all, "overview", query] as const,
+  allocations: (query: InventoryAllocationListQuery) =>
+    [...inventoryKeys.all, "allocations", query] as const,
   adjustments: (query: InventoryAdjustmentListQuery) =>
     [...inventoryKeys.all, "adjustments", query] as const,
   adjustment: (id: string) => [...inventoryKeys.all, "adjustment", id] as const,
@@ -52,6 +56,13 @@ export function useInventoryOverview(query: InventoryOverviewQuery) {
   return useQuery({
     queryKey: inventoryKeys.overview(query),
     queryFn: ({ signal }) => getInventoryOverview(query, signal),
+  });
+}
+
+export function useInventoryAllocations(query: InventoryAllocationListQuery) {
+  return useQuery({
+    queryKey: inventoryKeys.allocations(query),
+    queryFn: ({ signal }) => getInventoryAllocations(query, signal),
   });
 }
 

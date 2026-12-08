@@ -8,8 +8,9 @@ public sealed record SalesOrderLineInput(Guid ProductId, string? UnitOfMeasure, 
 public sealed record SalesOrderInput(Guid CustomerId, Guid ShippingAddressId, Guid FulfillmentWarehouseId, string? CurrencyCode, DateOnly OrderDate, DateOnly? RequestedShipDate, string? CustomerReference, string? DeliveryInstructions, int? Version, IReadOnlyList<SalesOrderLineInput>? Lines);
 public sealed record SalesOrderVersionInput(int Version);
 public sealed record SalesOrderCancelInput(int Version, string? Reason);
+public sealed record SalesOrderDeallocateInput(int Version);
 public sealed record SalesOrderListQuery(int Page = PaginationConstants.DefaultPage, int PageSize = PaginationConstants.DefaultPageSize, SalesOrderStatus? Status = null, Guid? CustomerId = null, DateOnly? FromOrderDate = null, DateOnly? ToOrderDate = null) : IPagedRequest;
-public sealed record SalesOrderLineResponse(Guid Id, int LineNumber, Guid ProductId, string ProductSku, string ProductName, string UnitOfMeasure, decimal Quantity, decimal QuantityInBaseUnit, decimal ConversionFactorToBaseUnit);
+public sealed record SalesOrderLineResponse(Guid Id, int LineNumber, Guid ProductId, string ProductSku, string ProductName, string UnitOfMeasure, decimal Quantity, decimal QuantityInBaseUnit, decimal ConversionFactorToBaseUnit, decimal ReservedQuantityInBase, decimal RemainingQuantityInBase);
 public sealed record SalesOrderAvailabilityQuery(Guid FulfillmentWarehouseId, Guid[] ProductIds);
 public sealed record SalesOrderAvailabilityResponse(Guid ProductId, string BaseUnitOfMeasure, decimal AvailableQuantityInBase);
 public sealed record SalesOrderAddressResponse(string Label, string AddressLine1, string? AddressLine2, string City, string? PostalCode, string CountryCode, string? DeliveryInstructions);

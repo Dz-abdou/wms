@@ -59,6 +59,16 @@ export function InventoryOverviewPage() {
       width: 130,
     },
     {
+      title: t("inventory.table.reserved"),
+      dataIndex: "reservedQuantity",
+      width: 130,
+    },
+    {
+      title: t("inventory.table.available"),
+      dataIndex: "availableQuantity",
+      width: 130,
+    },
+    {
       title: t("inventory.form.unitOfMeasure"),
       dataIndex: "baseUnitOfMeasure",
       width: 100,
@@ -212,7 +222,7 @@ export function InventoryOverviewPage() {
             overview.data ? listQuery.toTablePagination(overview.data) : false
           }
           rowKey={(item) => `${item.productId}-${item.warehouseId}`}
-          scroll={{ x: 1220 }}
+          scroll={{ x: 1480 }}
         />
       )}
     </ListPageLayout>

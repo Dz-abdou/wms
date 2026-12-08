@@ -7,6 +7,7 @@ import type {
   InventoryAdjustmentListQuery,
   InventoryMovementFilter,
   InventoryOverviewQuery,
+  InventoryAllocationListQuery,
   CycleCountCandidate,
   CycleCountInput,
   CycleCountDetail,
@@ -15,6 +16,7 @@ import type {
   PagedCycleCounts,
   PagedInventoryMovements,
   PagedInventoryOverview,
+  PagedInventoryAllocations,
   InventoryTransferInput,
   InventoryTransferListQuery,
   InventoryTransferDetail,
@@ -54,6 +56,20 @@ export function getInventoryOverview(
   });
   return requestJson<PagedInventoryOverview>(
     `${inventoryApiPaths.overview}?${parameters}`,
+    { signal },
+  );
+}
+
+export function getInventoryAllocations(
+  query: InventoryAllocationListQuery,
+  signal?: AbortSignal,
+) {
+  const parameters = new URLSearchParams();
+  Object.entries(query).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") parameters.set(key, String(value));
+  });
+  return requestJson<PagedInventoryAllocations>(
+    `${inventoryApiPaths.allocations}?${parameters}`,
     { signal },
   );
 }

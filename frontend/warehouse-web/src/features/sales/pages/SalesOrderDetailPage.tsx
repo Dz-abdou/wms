@@ -21,7 +21,9 @@ import { formatDateTime } from "../../../shared/formatting/dateTime";
 import { toAppLanguage } from "../../../shared/i18n/constants";
 import { useReturnDestination } from "../../../shared/navigation/returnNavigation";
 import {
+  useAllocateSalesOrder,
   useCancelSalesOrder,
+  useDeallocateSalesOrder,
   useSalesOrder,
   useSubmitSalesOrder,
 } from "../api/useSalesOrders";
@@ -37,6 +39,8 @@ export function SalesOrderDetailPage() {
   const { i18n, t } = useTranslation();
   const orderQuery = useSalesOrder(id);
   const submit = useSubmitSalesOrder(id ?? "");
+  const allocate = useAllocateSalesOrder(id ?? "");
+  const deallocate = useDeallocateSalesOrder(id ?? "");
   const cancel = useCancelSalesOrder(id ?? "");
   const { returnTo } = useReturnDestination(salesRoutes.orders);
   if (orderQuery.isLoading)
@@ -87,27 +91,70 @@ export function SalesOrderDetailPage() {
       dataIndex: "quantityInBaseUnit",
       key: "quantityInBaseUnit",
     },
+    {
+      title: t("sales.orders.reservedQuantity"),
+      dataIndex: "reservedQuantityInBase",
+      key: "reservedQuantityInBase",
+    },
+    {
+      title: t("sales.orders.remainingQuantity"),
+      dataIndex: "remainingQuantityInBase",
+      key: "remainingQuantityInBase",
+    },
   ];
   const address = order.shippingAddress;
   return (
     <DetailPageLayout
       actions={
-        order.status === "Draft" ? (
+        order.status !== "Cancelled" ? (
           <>
-            <RouteActionButton to={salesRoutes.edit(id)}>
-              {t("sales.edit")}
-            </RouteActionButton>
-            <Popconfirm
-              cancelText={t("ui.cancel")}
-              description={t("sales.orders.submitDescription")}
-              okText={t("sales.orders.submit")}
-              onConfirm={() => submit.mutateAsync(order.version)}
-              title={t("sales.orders.submitTitle")}
-            >
-              <Button loading={submit.isPending} type="primary">
-                {t("sales.orders.submit")}
-              </Button>
-            </Popconfirm>
+            {order.status === "Draft" ? (
+              <>
+                <RouteActionButton to={salesRoutes.edit(id)}>
+                  {t("sales.edit")}
+                </RouteActionButton>
+                <Popconfirm
+                  cancelText={t("ui.cancel")}
+                  description={t("sales.orders.submitDescription")}
+                  okText={t("sales.orders.submit")}
+                  onConfirm={() => submit.mutateAsync(order.version)}
+                  title={t("sales.orders.submitTitle")}
+                >
+                  <Button loading={submit.isPending} type="primary">
+                    {t("sales.orders.submit")}
+                  </Button>
+                </Popconfirm>
+              </>
+            ) : null}
+            {order.status === "Submitted" ||
+            order.status === "PartiallyAllocated" ? (
+              <Popconfirm
+                cancelText={t("ui.cancel")}
+                description={t("sales.orders.allocateDescription")}
+                okText={t("sales.orders.allocate")}
+                onConfirm={() => allocate.mutateAsync(order.version)}
+                title={t("sales.orders.allocateTitle")}
+              >
+                <Button loading={allocate.isPending} type="primary">
+                  {t("sales.orders.allocate")}
+                </Button>
+              </Popconfirm>
+            ) : null}
+            {order.status === "PartiallyAllocated" ||
+            order.status === "Allocated" ? (
+              <Popconfirm
+                cancelText={t("ui.cancel")}
+                description={t("sales.orders.deallocateDescription")}
+                okButtonProps={{ danger: true }}
+                okText={t("sales.orders.deallocate")}
+                onConfirm={() => deallocate.mutateAsync(order.version)}
+                title={t("sales.orders.deallocateTitle")}
+              >
+                <Button danger loading={deallocate.isPending} type="default">
+                  {t("sales.orders.deallocate")}
+                </Button>
+              </Popconfirm>
+            ) : null}
             <Popconfirm
               cancelText={t("ui.cancel")}
               okText={t("sales.orders.cancelOrder")}
@@ -125,15 +172,19 @@ export function SalesOrderDetailPage() {
       backTo={returnTo}
       title={order.number}
     >
-      {submit.error || cancel.error ? (
+      {submit.error || allocate.error || deallocate.error || cancel.error ? (
         <Alert
           className="page-alert"
           message={getErrorMessage(
             t,
-            submit.error ?? cancel.error,
+            submit.error ?? allocate.error ?? deallocate.error ?? cancel.error,
             submit.error
               ? "sales.orders.errors.submit"
-              : "sales.orders.errors.cancel",
+              : allocate.error
+                ? "sales.orders.errors.allocate"
+                : deallocate.error
+                  ? "sales.orders.errors.deallocate"
+                  : "sales.orders.errors.cancel",
           )}
           showIcon
           type="error"

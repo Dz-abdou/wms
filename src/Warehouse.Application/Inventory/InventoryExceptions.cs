@@ -13,6 +13,8 @@ public sealed class InsufficientInventoryException(
     int lineIndex,
     Guid productId,
     Guid warehouseId,
+    decimal onHandQuantity,
+    decimal reservedQuantity,
     decimal availableQuantity,
     string baseUnitOfMeasure,
     string warehouseCode,
@@ -20,6 +22,10 @@ public sealed class InsufficientInventoryException(
     : Exception($"Insufficient inventory for product '{productId}' in warehouse '{warehouseId}'.")
 {
     public string PropertyName => $"Lines[{lineIndex}].Quantity";
+
+    public decimal OnHandQuantity { get; } = onHandQuantity;
+
+    public decimal ReservedQuantity { get; } = reservedQuantity;
 
     public decimal AvailableQuantity { get; } = availableQuantity;
 

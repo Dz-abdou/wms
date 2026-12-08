@@ -36,4 +36,5 @@ public sealed class SalesOrderLineInputValidator : AbstractValidator<SalesOrderL
     }
 }
 public sealed class SalesOrderVersionInputValidator : AbstractValidator<SalesOrderVersionInput> { public SalesOrderVersionInputValidator() => RuleFor(input => input.Version).GreaterThanOrEqualTo(0).WithErrorCode(ApiErrorCodes.ValidationInvalid); }
+public sealed class SalesOrderDeallocateInputValidator : AbstractValidator<SalesOrderDeallocateInput> { public SalesOrderDeallocateInputValidator() => RuleFor(input => input.Version).GreaterThanOrEqualTo(0).WithErrorCode(ApiErrorCodes.ValidationInvalid); }
 public sealed class SalesOrderCancelInputValidator : AbstractValidator<SalesOrderCancelInput> { public SalesOrderCancelInputValidator() { RuleFor(input => input.Version).GreaterThanOrEqualTo(0).WithErrorCode(ApiErrorCodes.ValidationInvalid); RuleFor(input => input.Reason).MaximumLength(SalesOrderRules.MaxStatusReasonLength).WithErrorCode(ApiErrorCodes.ValidationMaxLength); } }

@@ -25,6 +25,7 @@
     "goodsReceipts": "Goods receipts",
     "inventory": "Inventory",
     "inventoryOverview": "Inventory overview",
+    "allocations": "Allocations",
     "movementHistory": "Movement history",
     "adjustments": "Adjustments",
     "cycleCounts": "Cycle counts",
@@ -121,7 +122,7 @@
       "admin.user_invalid": "The user details do not meet the account requirements.",
       "admin.self_management_forbidden": "You cannot change your own account from this page.",
       "inventory.invalid_unit_of_measure": "This unit is not valid for the selected product.",
-      "inventory.insufficient_stock": "The quantity exceeds available stock in {{warehouse}}. Available: {{availableQuantity}} {{baseUnitOfMeasure}}.",
+      "inventory.insufficient_stock": "The quantity exceeds available stock in {{warehouse}}. On hand: {{onHandQuantity}} {{baseUnitOfMeasure}}; reserved: {{reservedQuantity}} {{baseUnitOfMeasure}}; available: {{availableQuantity}} {{baseUnitOfMeasure}}.",
       "inventory.adjustment_not_found": "The inventory adjustment was not found.",
       "inventory.cycle_count_not_found": "The cycle count was not found.",
       "inventory.cycle_count_stale_balance": "Stock changed. Current system quantity is {{currentQuantityInBase}} {{baseUnitOfMeasure}}. Reload this line.",
@@ -137,7 +138,8 @@
       "sales_order.quantity_unit_invalid": "The quantity or unit of measure is invalid for this product.",
       "sales_order.immutable": "Only draft sales orders can be changed.",
       "sales_order.concurrency_conflict": "This sales order was changed by another user. Refresh it before trying again.",
-      "sales_order.invalid_transition": "This sales order cannot make that status change."
+      "sales_order.invalid_transition": "This sales order cannot make that status change.",
+      "sales_order.allocation_unavailable": "No additional stock is currently available to allocate."
     }
   },
   "products": {
@@ -420,6 +422,8 @@
     "status": {
       "draft": "Draft",
       "submitted": "Submitted",
+      "partiallyAllocated": "Partially allocated",
+      "allocated": "Allocated",
       "partiallyReceived": "Partially received",
       "received": "Received",
       "cancelled": "Cancelled"
@@ -500,6 +504,8 @@
       "lineTotal": "Line total",
       "lineNumber": "#",
       "baseQuantity": "Base quantity",
+      "reservedQuantity": "Reserved",
+      "remainingQuantity": "Remaining",
       "status": "Status",
       "actions": "Actions",
       "lines": "Order lines",
@@ -654,6 +660,12 @@
       "addLine": "Add line",
       "removeLine": "Remove",
       "submit": "Submit",
+      "allocate": "Allocate",
+      "deallocate": "Release allocation",
+      "deallocateTitle": "Release sales-order allocation",
+      "deallocateDescription": "Release all reserved stock for this sales order and return it to Submitted?",
+      "allocateTitle": "Allocate sales order",
+      "allocateDescription": "Reserve the currently available stock for this sales order?",
       "submitTitle": "Submit sales order",
       "submitDescription": "Submit this sales order for the next fulfilment stage?",
       "cancelOrder": "Cancel sales order",
@@ -668,6 +680,8 @@
         "create": "The sales order could not be created.",
         "update": "The sales order could not be updated.",
         "submit": "The sales order could not be submitted.",
+        "allocate": "The sales order could not be allocated.",
+        "deallocate": "The sales-order allocation could not be released.",
         "cancel": "The sales order could not be cancelled."
       }
     }
@@ -736,7 +750,27 @@
     "subtitle": "Apply a manual stock adjustment and review the resulting movement history.",
     "adjustTitle": "Manual adjustment",
     "overviewTitle": "Inventory overview",
-    "overviewSubtitle": "Review on-hand stock by product and warehouse.",
+    "overviewSubtitle": "Review on-hand, allocated, and available stock by product and warehouse.",
+    "allocations": {
+      "title": "Allocations",
+      "subtitle": "Review active stock allocations and the business documents that created them.",
+      "loading": "Loading allocations…",
+      "empty": "No active stock allocations exist.",
+      "table": {
+        "warehouse": "Warehouse",
+        "product": "Product",
+        "allocatedQuantity": "Allocated quantity",
+        "customer": "Customer",
+        "businessObject": "Business object",
+        "allocatedAt": "Allocated at"
+      },
+      "businessObjects": {
+        "SalesOrder": "Sales order"
+      },
+      "errors": {
+        "load": "Stock allocations could not be loaded."
+      }
+    },
     "adjustmentsTitle": "Adjustments",
     "adjustmentsSubtitle": "Review posted adjustment documents or create a new one.",
     "adjustmentDetailTitle": "Inventory adjustment",
@@ -799,6 +833,8 @@
       "lines": "Lines",
       "delta": "Change",
       "onHand": "On hand",
+      "reserved": "Allocated",
+      "available": "Available",
       "status": "Status",
       "balanceAfter": "Balance after",
       "updated": "Last updated",

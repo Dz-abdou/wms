@@ -161,12 +161,47 @@ public sealed class SalesOrder : PersistentEntity
     public void Cancel(string? reason, DateTime updatedAtUtc, Guid actorUserId)
     {
         EnsureUtc(updatedAtUtc);
-        if (Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Submitted))
+        if (Status is not (SalesOrderStatus.Draft or SalesOrderStatus.Submitted or SalesOrderStatus.PartiallyAllocated or SalesOrderStatus.Allocated))
             throw new InvalidOperationException("This sales order cannot be cancelled in its current state.");
         var previousStatus = Status;
         Status = SalesOrderStatus.Cancelled;
         Version++;
         statusHistory.Add(SalesOrderStatusHistory.Create(previousStatus, Status, updatedAtUtc, actorUserId, NormalizeOptional(reason, SalesOrderRules.MaxStatusReasonLength, nameof(reason))));
+        UpdatedAtUtc = updatedAtUtc;
+        SetUpdatedByUser(actorUserId);
+    }
+
+    public void RecordAllocation(bool isFullyAllocated, DateTime updatedAtUtc, Guid actorUserId)
+    {
+        EnsureUtc(updatedAtUtc);
+        if (Status is not (SalesOrderStatus.Submitted or SalesOrderStatus.PartiallyAllocated))
+            throw new InvalidOperationException("Only submitted sales orders can be allocated.");
+
+        var nextStatus = isFullyAllocated ? SalesOrderStatus.Allocated : SalesOrderStatus.PartiallyAllocated;
+        var previousStatus = Status;
+        Status = nextStatus;
+        Version++;
+        if (previousStatus != nextStatus)
+            statusHistory.Add(SalesOrderStatusHistory.Create(previousStatus, nextStatus, updatedAtUtc, actorUserId, null));
+        UpdatedAtUtc = updatedAtUtc;
+        SetUpdatedByUser(actorUserId);
+    }
+
+    public void ReleaseAllocation(string reason, DateTime updatedAtUtc, Guid actorUserId)
+    {
+        EnsureUtc(updatedAtUtc);
+        if (Status is not (SalesOrderStatus.PartiallyAllocated or SalesOrderStatus.Allocated))
+            throw new InvalidOperationException("Only allocated sales orders can release their allocation.");
+
+        var previousStatus = Status;
+        Status = SalesOrderStatus.Submitted;
+        Version++;
+        statusHistory.Add(SalesOrderStatusHistory.Create(
+            previousStatus,
+            Status,
+            updatedAtUtc,
+            actorUserId,
+            NormalizeRequired(reason, SalesOrderRules.MaxStatusReasonLength, nameof(reason))));
         UpdatedAtUtc = updatedAtUtc;
         SetUpdatedByUser(actorUserId);
     }

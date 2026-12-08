@@ -67,6 +67,8 @@ describe("InventoryOverviewPage", () => {
             warehouseCode: "MAIN",
             warehouseName: "Main warehouse",
             quantity: 12,
+            reservedQuantity: 4,
+            availableQuantity: 8,
             baseUnitOfMeasure: "EA",
             updatedAtUtc: "2026-07-29T12:00:00Z",
           },
@@ -84,6 +86,8 @@ describe("InventoryOverviewPage", () => {
 
     expect(screen.getByText("SKU-001 — Sample product")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
+    expect(screen.getByText("4")).toBeInTheDocument();
+    expect(screen.getByText("8")).toBeInTheDocument();
     expect(screen.getByText("EA")).toBeInTheDocument();
     expect(screen.getByText("Active")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View history" })).toHaveAttribute(
