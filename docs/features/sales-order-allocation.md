@@ -36,7 +36,7 @@ Turn submitted demand into an explicit, atomic reservation of stock at the sales
 6. An order is `Allocated` only when every line is fully reserved; otherwise it is `PartiallyAllocated`. A status-history entry is written for each status change.
 7. Cancellation from Submitted, PartiallyAllocated, or Allocated releases active reservations atomically before recording Cancelled.
 8. Reservations do not create inventory movements and do not reduce on-hand stock. Shipment confirmation will do that in a later slice.
-9. Releasing an allocation is allowed only from PartiallyAllocated or Allocated. It releases every active reservation, returns the order to Submitted, records a status-history reason, and preserves physical stock.
+9. Releasing an allocation is allowed only from PartiallyAllocated or Allocated. It releases every active reservation, returns the order to Submitted, records a status-history reason, and preserves physical stock. A later allocation reactivates the line's released reservation record with the newly reserved quantity instead of creating a second record.
 10. The allocation consultation shows active reservations only. It is designed around business-object type/code so future allocation sources can be added without changing its user-facing purpose.
 
 ## Lifecycle
@@ -59,4 +59,4 @@ PartiallyAllocated / Allocated ───────────→ Submitted (r
 
 ## Migration and Tests
 
-The existing reservation migration remains sufficient; this extension changes no persistence model. Unit tests cover status and reservation invariants; PostgreSQL integration tests cover atomic allocation, partial allocation, cancellation release, manual deallocation, consultation, and concurrency.
+The existing reservation migration remains sufficient; this extension changes no persistence model. Unit tests cover status and reservation invariants; PostgreSQL integration tests cover atomic allocation, partial allocation, cancellation release, manual deallocation, re-allocation after release, availability net of other orders' reservations, consultation, and concurrency.
