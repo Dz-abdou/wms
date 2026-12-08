@@ -59,6 +59,7 @@ export function ProductEditPage() {
             description: productQuery.data.description ?? undefined,
             baseUnitOfMeasure: productQuery.data.baseUnitOfMeasure,
             categoryId: productQuery.data.categoryId ?? undefined,
+            lotControlMode: productQuery.data.lotControlMode,
             unitConversions: productQuery.data.unitConversions,
             measurements: productQuery.data.measurements ?? undefined,
           }}

@@ -88,6 +88,12 @@ export function InventoryMovementHistoryPage() {
       render: (value) => <QuantityDelta value={value} />,
     },
     {
+      title: t("inventory.table.lot"),
+      key: "lot",
+      width: 140,
+      render: (_, item) => item.lotNumber ?? "—",
+    },
+    {
       title: t("inventory.form.unitOfMeasure"),
       dataIndex: "unitOfMeasure",
       width: 100,

@@ -97,6 +97,30 @@ export function SalesOrderDetailPage() {
       key: "reservedQuantityInBase",
     },
     {
+      title: t("sales.orders.allocatedLots"),
+      key: "allocatedLots",
+      render: (_, line) => {
+        const lotAllocations = line.allocations.filter(
+          (allocation) => allocation.lotNumber !== null,
+        );
+        if (lotAllocations.length === 0) return "—";
+        return lotAllocations.map((allocation) => (
+          <div key={allocation.lotId}>
+            {allocation.lotExpiresOn
+              ? t("sales.orders.lotAllocationWithExpiry", {
+                  expiresOn: allocation.lotExpiresOn,
+                  lot: allocation.lotNumber,
+                  quantity: allocation.quantityInBase,
+                })
+              : t("sales.orders.lotAllocation", {
+                  lot: allocation.lotNumber,
+                  quantity: allocation.quantityInBase,
+                })}
+          </div>
+        ));
+      },
+    },
+    {
       title: t("sales.orders.remainingQuantity"),
       dataIndex: "remainingQuantityInBase",
       key: "remainingQuantityInBase",

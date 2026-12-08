@@ -74,6 +74,7 @@ describe("InventoryTransferPage", () => {
             baseUnitOfMeasure: "EA",
             isActive: true,
             unitConversions: [],
+            lotControlMode: "None",
           },
         ],
         page: 1,

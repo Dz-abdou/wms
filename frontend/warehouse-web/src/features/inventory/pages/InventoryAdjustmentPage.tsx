@@ -176,6 +176,47 @@ export function InventoryAdjustmentPage() {
       ),
     },
     {
+      title: t("inventory.form.lot"),
+      key: "lot",
+      width: 220,
+      render: (_, row) => {
+        const product = products.data?.items.find(
+          (item) => item.id === lines[row.fieldName]?.productId,
+        );
+        if (!product || product.lotControlMode === "None") return "—";
+        return (
+          <div>
+            <Form.Item
+              name={[row.fieldName, "lot", "lotNumber"]}
+              rules={[
+                { required: true, message: t("inventory.form.lotRequired") },
+              ]}
+              style={{ marginBottom: 4 }}
+            >
+              <Input
+                aria-label={t("inventory.form.lot")}
+                placeholder={t("inventory.form.lotNumber")}
+              />
+            </Form.Item>
+            {product.lotControlMode === "LotAndExpiry" ? (
+              <Form.Item
+                name={[row.fieldName, "lot", "expiresOn"]}
+                rules={[
+                  {
+                    required: true,
+                    message: t("inventory.form.lotExpiryRequired"),
+                  },
+                ]}
+                style={{ marginBottom: 0 }}
+              >
+                <Input aria-label={t("inventory.form.lotExpiry")} type="date" />
+              </Form.Item>
+            ) : null}
+          </div>
+        );
+      },
+    },
+    {
       title: t("inventory.table.actions"),
       key: "actions",
       render: (_, row) => (
@@ -281,7 +322,7 @@ export function InventoryAdjustmentPage() {
             columns={lineColumns}
             createRow={() => ({})}
             name="lines"
-            scroll={{ x: 1200 }}
+            scroll={{ x: 1420 }}
           />
           <FormPageActions
             cancelLabel={t("inventory.cancel")}

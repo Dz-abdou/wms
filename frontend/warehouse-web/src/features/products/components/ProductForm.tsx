@@ -127,6 +127,7 @@ export function ProductForm({
       initialValues={{
         baseUnitOfMeasure: "EA",
         unitConversions: [],
+        lotControlMode: "None",
         ...initialValues,
       }}
       layout="vertical"
@@ -213,6 +214,22 @@ export function ProductForm({
             value: category.id,
             label: `${category.code} — ${category.name}`,
           }))}
+        />
+      </Form.Item>
+      <Form.Item
+        label={t("products.form.lotControlMode")}
+        name="lotControlMode"
+        tooltip={t("products.form.lotControlModeHelp")}
+      >
+        <Select
+          options={[
+            { value: "None", label: t("products.form.lotControlModes.none") },
+            { value: "Lot", label: t("products.form.lotControlModes.lot") },
+            {
+              value: "LotAndExpiry",
+              label: t("products.form.lotControlModes.lotAndExpiry"),
+            },
+          ]}
         />
       </Form.Item>
       <label>{t("products.form.conversions")}</label>

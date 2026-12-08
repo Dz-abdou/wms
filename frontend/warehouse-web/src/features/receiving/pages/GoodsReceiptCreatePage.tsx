@@ -149,6 +149,42 @@ export function GoodsReceiptCreatePage() {
         ),
       },
       {
+        title: t("receiving.lot"),
+        key: "lot",
+        width: 220,
+        render: (_, line, index) => {
+          if (line.lotControlMode === "None") return "—";
+          return (
+            <div>
+              <Form.Item
+                name={["lines", index, "lot", "lotNumber"]}
+                rules={[{ required: true, message: t("receiving.lotRequired") }]}
+                style={{ marginBottom: 4 }}
+              >
+                <Input
+                  aria-label={t("receiving.lot")}
+                  placeholder={t("receiving.lotNumber")}
+                />
+              </Form.Item>
+              {line.lotControlMode === "LotAndExpiry" ? (
+                <Form.Item
+                  name={["lines", index, "lot", "expiresOn"]}
+                  rules={[
+                    { required: true, message: t("receiving.lotExpiryRequired") },
+                  ]}
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input
+                    aria-label={t("receiving.lotExpiry")}
+                    type="date"
+                  />
+                </Form.Item>
+              ) : null}
+            </div>
+          );
+        },
+      },
+      {
         title: t("receiving.baseQuantity"),
         key: "baseQuantity",
         width: 140,
@@ -266,7 +302,7 @@ export function GoodsReceiptCreatePage() {
             dataSource={candidate.lines}
             pagination={false}
             rowKey="purchaseOrderLineId"
-            scroll={{ x: 1300 }}
+            scroll={{ x: 1520 }}
           />
           <FormPageActions
             cancelLabel={t("receiving.cancel")}

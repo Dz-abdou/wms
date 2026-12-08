@@ -46,6 +46,14 @@ export type SalesOrderLine = SalesOrderLineInput & {
   conversionFactorToBaseUnit: number;
   reservedQuantityInBase: number;
   remainingQuantityInBase: number;
+  allocations: SalesOrderLineAllocation[];
+};
+
+export type SalesOrderLineAllocation = {
+  lotId: string | null;
+  lotNumber: string | null;
+  lotExpiresOn: string | null;
+  quantityInBase: number;
 };
 
 export type SalesOrderAddress = {

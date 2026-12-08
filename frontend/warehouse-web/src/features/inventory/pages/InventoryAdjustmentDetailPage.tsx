@@ -76,6 +76,11 @@ export function InventoryAdjustmentDetailPage() {
       render: (_, line) => `${line.quantityDeltaInUnit} ${line.unitOfMeasure}`,
     },
     {
+      title: t("inventory.table.lot"),
+      key: "lot",
+      render: (_, line) => line.lotNumber ?? "—",
+    },
+    {
       title: t("inventory.table.balanceAfter"),
       dataIndex: "balanceAfter",
       key: "balanceAfter",

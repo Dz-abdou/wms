@@ -1,6 +1,11 @@
 export type GoodsReceiptLineInput = {
   purchaseOrderLineId: string;
   acceptedQuantity: number;
+  lot?: {
+    lotId?: string;
+    lotNumber?: string;
+    expiresOn?: string;
+  };
 };
 
 export type GoodsReceiptInput = {
@@ -26,6 +31,7 @@ export type GoodsReceiptCandidateLine = {
   lineNumber: number;
   productSku: string;
   productName: string;
+  lotControlMode: "None" | "Lot" | "LotAndExpiry";
   unitOfMeasure: string;
   orderedQuantity: number;
   receivedQuantity: number;
@@ -81,6 +87,8 @@ export type GoodsReceiptLine = {
   acceptedQuantity: number;
   acceptedQuantityInBaseUnit: number;
   conversionFactorToBaseUnit: number;
+  lotId: string | null;
+  lotNumber: string | null;
   inventoryMovementId: string;
 };
 
