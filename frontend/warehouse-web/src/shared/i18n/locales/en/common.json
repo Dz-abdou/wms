@@ -803,6 +803,18 @@
     "recordAdjustment": "Record adjustment",
     "view": "View",
     "viewHistory": "View history",
+    "viewLots": "View lots",
+    "overviewViews": {
+      "label": "Stock view",
+      "Product": "By product",
+      "Lot": "By lot"
+    },
+    "expiryStatuses": {
+      "Expired": "Expired",
+      "ExpiringSoon": "Expiring soon",
+      "Valid": "Valid",
+      "NoExpiry": "No expiry"
+    },
     "cancel": "Cancel",
     "adjust": "Apply adjustment",
     "addLine": "Add line",
@@ -824,7 +836,9 @@
       "status": "Product status",
       "fromDate": "From date",
       "toDate": "To date",
-      "documentSearch": "Document number or external reference"
+      "documentSearch": "Document number or external reference",
+      "lotSearch": "SKU, product name or lot",
+      "expiryStatus": "Expiry status"
     },
     "lines": "Lines",
     "types": {
@@ -861,7 +875,11 @@
       "balanceAfter": "Balance after",
       "updated": "Last updated",
       "created": "Created",
-      "actions": "Actions"
+      "actions": "Actions",
+      "expired": "Expired",
+      "lots": "Lots",
+      "expiresOn": "Expiry date",
+      "expiryStatus": "Expiry status"
     },
     "form": {
       "product": "Product",

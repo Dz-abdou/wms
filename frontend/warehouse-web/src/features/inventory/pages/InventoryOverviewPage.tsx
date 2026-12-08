@@ -1,4 +1,14 @@
-import { Alert, Empty, Input, Select, Spin, Table, Tag } from "antd";
+import {
+  Alert,
+  Empty,
+  Input,
+  Segmented,
+  Select,
+  Space,
+  Spin,
+  Table,
+  Tag,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -14,12 +24,36 @@ import { formatDateTime } from "../../../shared/formatting/dateTime";
 import { toAppLanguage } from "../../../shared/i18n/constants";
 import { useUrlListQuery } from "../../../shared/pagination/pagination";
 import { useInventoryOverview } from "../api/useInventory";
-import type { InventoryOverviewItem } from "../api/inventoryTypes";
-import { inventoryPageSize, inventoryRoutes } from "../inventoryConstants";
+import type {
+  InventoryExpiryStatus,
+  InventoryOverviewItem,
+  InventoryOverviewView,
+} from "../api/inventoryTypes";
+import {
+  defaultOverviewView,
+  expiryStatusColors,
+  expiryStatuses,
+  inventoryPageSize,
+  inventoryRoutes,
+  overviewLotsRoute,
+  overviewPreservedKeys,
+  overviewQueryKeys,
+  overviewViews,
+} from "../inventoryConstants";
+
+function toOverviewView(value: string | undefined): InventoryOverviewView {
+  return overviewViews.find((view) => view === value) ?? defaultOverviewView;
+}
+
+function toExpiryStatus(
+  value: string | undefined,
+): InventoryExpiryStatus | undefined {
+  return expiryStatuses.find((status) => status === value);
+}
 
 export function InventoryOverviewPage() {
   const { i18n, t } = useTranslation();
-  const listQuery = useUrlListQuery();
+  const listQuery = useUrlListQuery({ preservedKeys: overviewPreservedKeys });
   const [warehouseSearch, setWarehouseSearch] = useState("");
   const [categorySearch, setCategorySearch] = useState("");
   const warehouses = useWarehouses({
@@ -33,13 +67,24 @@ export function InventoryOverviewPage() {
     search: categorySearch,
   });
   const activeValue = listQuery.get("isActive");
+  const view = toOverviewView(listQuery.get(overviewQueryKeys.view));
+  const isLotView = view === "Lot";
+  const expiryStatus = isLotView
+    ? toExpiryStatus(listQuery.get(overviewQueryKeys.expiryStatus))
+    : undefined;
   const overview = useInventoryOverview({
     ...listQuery.request,
     search: listQuery.get("search"),
-    warehouseId: listQuery.get("warehouseId"),
+    warehouseId: listQuery.get(overviewQueryKeys.warehouseId),
+    productId: listQuery.get(overviewQueryKeys.productId),
     categoryId: listQuery.get("categoryId"),
     isActive: activeValue === undefined ? undefined : activeValue === "true",
+    view,
+    expiryStatus,
   });
+  const searchLabel = t(
+    isLotView ? "inventory.filters.lotSearch" : "inventory.filters.search",
+  );
   const columns: ColumnsType<InventoryOverviewItem> = [
     {
       title: t("inventory.table.product"),
@@ -53,12 +98,42 @@ export function InventoryOverviewPage() {
       width: 260,
       render: (_, item) => `${item.warehouseCode} — ${item.warehouseName}`,
     },
-    {
-      title: t("inventory.table.lot"),
-      key: "lot",
-      width: 150,
-      render: (_, item) => item.lotNumber ?? "—",
-    },
+    ...(isLotView
+      ? ([
+          {
+            title: t("inventory.table.lot"),
+            key: "lot",
+            width: 150,
+            render: (_, item) => item.lotNumber ?? "—",
+          },
+          {
+            title: t("inventory.table.expiresOn"),
+            dataIndex: "lotExpiresOn",
+            width: 140,
+            render: (value: string | null) => value ?? "—",
+          },
+          {
+            title: t("inventory.table.expiryStatus"),
+            dataIndex: "expiryStatus",
+            width: 150,
+            render: (status: InventoryExpiryStatus | null) =>
+              status ? (
+                <Tag color={expiryStatusColors[status]}>
+                  {t(`inventory.expiryStatuses.${status}`)}
+                </Tag>
+              ) : (
+                "—"
+              ),
+          },
+        ] satisfies ColumnsType<InventoryOverviewItem>)
+      : ([
+          {
+            title: t("inventory.table.lots"),
+            dataIndex: "lotCount",
+            width: 90,
+            render: (value: number | null) => (value ? value : "—"),
+          },
+        ] satisfies ColumnsType<InventoryOverviewItem>)),
     {
       title: t("inventory.table.onHand"),
       dataIndex: "quantity",
@@ -69,6 +144,15 @@ export function InventoryOverviewPage() {
       dataIndex: "reservedQuantity",
       width: 130,
     },
+    ...(isLotView
+      ? []
+      : ([
+          {
+            title: t("inventory.table.expired"),
+            dataIndex: "expiredQuantity",
+            width: 120,
+          },
+        ] satisfies ColumnsType<InventoryOverviewItem>)),
     {
       title: t("inventory.table.available"),
       dataIndex: "availableQuantity",
@@ -100,13 +184,22 @@ export function InventoryOverviewPage() {
       title: t("inventory.table.actions"),
       key: "actions",
       fixed: "right",
-      width: 130,
+      width: isLotView ? 130 : 220,
       render: (_, item) => (
-        <ReturnAwareLink
-          to={`${inventoryRoutes.movementHistory}?productId=${item.productId}&warehouseId=${item.warehouseId}`}
-        >
-          {t("inventory.viewHistory")}
-        </ReturnAwareLink>
+        <Space size="middle">
+          {!isLotView && item.lotCount ? (
+            <ReturnAwareLink
+              to={overviewLotsRoute(item.productId, item.warehouseId)}
+            >
+              {t("inventory.viewLots")}
+            </ReturnAwareLink>
+          ) : null}
+          <ReturnAwareLink
+            to={`${inventoryRoutes.movementHistory}?productId=${item.productId}&warehouseId=${item.warehouseId}`}
+          >
+            {t("inventory.viewHistory")}
+          </ReturnAwareLink>
+        </Space>
       ),
     },
   ];
@@ -141,14 +234,34 @@ export function InventoryOverviewPage() {
       onClearFilters={listQuery.clearFilters}
       filters={
         <>
-          <ListFilter label={t("inventory.filters.search")} width="search">
+          <ListFilter
+            label={t("inventory.overviewViews.label")}
+            width="regular"
+          >
+            <Segmented<InventoryOverviewView>
+              aria-label={t("inventory.overviewViews.label")}
+              onChange={(value) =>
+                listQuery.update({
+                  [overviewQueryKeys.view]:
+                    value === defaultOverviewView ? null : value,
+                  [overviewQueryKeys.expiryStatus]: null,
+                })
+              }
+              options={overviewViews.map((option) => ({
+                value: option,
+                label: t(`inventory.overviewViews.${option}`),
+              }))}
+              value={view}
+            />
+          </ListFilter>
+          <ListFilter label={searchLabel} width="search">
             <Input.Search
               allowClear
-              aria-label={t("inventory.filters.search")}
+              aria-label={searchLabel}
               defaultValue={listQuery.get("search")}
               key={listQuery.get("search") ?? "search"}
               onSearch={(value) => listQuery.update({ search: value })}
-              placeholder={t("inventory.filters.search")}
+              placeholder={searchLabel}
             />
           </ListFilter>
           <ListFilter label={t("inventory.form.warehouse")} width="regular">
@@ -156,7 +269,9 @@ export function InventoryOverviewPage() {
               allowClear
               aria-label={t("inventory.form.warehouse")}
               filterOption={false}
-              onChange={(value) => listQuery.update({ warehouseId: value })}
+              onChange={(value) =>
+                listQuery.update({ [overviewQueryKeys.warehouseId]: value })
+              }
               onSearch={setWarehouseSearch}
               options={warehouses.data?.items.map((warehouse) => ({
                 value: warehouse.id,
@@ -164,7 +279,7 @@ export function InventoryOverviewPage() {
               }))}
               placeholder={t("inventory.form.warehouse")}
               showSearch
-              value={listQuery.get("warehouseId")}
+              value={listQuery.get(overviewQueryKeys.warehouseId)}
             />
           </ListFilter>
           <ListFilter label={t("inventory.filters.category")} width="regular">
@@ -196,6 +311,26 @@ export function InventoryOverviewPage() {
               value={activeValue}
             />
           </ListFilter>
+          {isLotView ? (
+            <ListFilter
+              label={t("inventory.filters.expiryStatus")}
+              width="regular"
+            >
+              <Select
+                allowClear
+                aria-label={t("inventory.filters.expiryStatus")}
+                onChange={(value) =>
+                  listQuery.update({ [overviewQueryKeys.expiryStatus]: value })
+                }
+                options={expiryStatuses.map((status) => ({
+                  value: status,
+                  label: t(`inventory.expiryStatuses.${status}`),
+                }))}
+                placeholder={t("inventory.filters.expiryStatus")}
+                value={expiryStatus}
+              />
+            </ListFilter>
+          ) : null}
         </>
       }
       subtitle={t("inventory.overviewSubtitle")}
@@ -227,8 +362,10 @@ export function InventoryOverviewPage() {
           pagination={
             overview.data ? listQuery.toTablePagination(overview.data) : false
           }
-          rowKey={(item) => `${item.productId}-${item.warehouseId}`}
-          scroll={{ x: 1480 }}
+          rowKey={(item) =>
+            `${item.productId}-${item.warehouseId}-${item.lotId ?? "none"}`
+          }
+          scroll={{ x: isLotView ? 1760 : 1600 }}
         />
       )}
     </ListPageLayout>

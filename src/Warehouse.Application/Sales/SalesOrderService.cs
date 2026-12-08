@@ -168,7 +168,7 @@ public sealed class SalesOrderService(
                         Available = Math.Max(0m, balance.Quantity - reservedByKey.GetValueOrDefault((balance.ProductId, balance.LotId)))
                     })
                     .Where(candidate => candidate.Available > 0m &&
-                        (candidate.Lot is null || candidate.Lot.ExpiresOn is null || candidate.Lot.ExpiresOn >= DateOnly.FromDateTime(now)))
+                        (candidate.Lot is null || !InventoryLotRules.IsExpired(candidate.Lot.ExpiresOn, DateOnly.FromDateTime(now))))
                     .OrderBy(candidate => candidate.Lot is null || candidate.Lot.ExpiresOn is null)
                     .ThenBy(candidate => candidate.Lot!.ExpiresOn)
                     .ThenBy(candidate => candidate.Lot!.CreatedAtUtc)

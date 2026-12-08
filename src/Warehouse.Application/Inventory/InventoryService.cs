@@ -7,6 +7,7 @@ using Warehouse.Application.Common.Numbering;
 using Warehouse.Domain.Inventory;
 using Warehouse.Domain.Numbering;
 using Warehouse.Domain.Products;
+using WarehouseEntity = Warehouse.Domain.Warehouses.Warehouse;
 
 namespace Warehouse.Application.Inventory;
 
@@ -506,80 +507,208 @@ public sealed class InventoryService(
         return new PagedResult<InventoryMovementResponse>(items, query.Page, query.PageSize, totalCount);
     }
 
-    public async Task<PagedResult<InventoryOverviewItemResponse>> GetOverviewAsync(
+    public Task<PagedResult<InventoryOverviewItemResponse>> GetOverviewAsync(
         InventoryOverviewQuery query,
         CancellationToken cancellationToken)
     {
-        var balances = from balance in dbContext.InventoryBalances.AsNoTracking()
-                       join product in dbContext.Products.AsNoTracking() on balance.ProductId equals product.Id
-                       join warehouse in dbContext.Warehouses.AsNoTracking() on balance.WarehouseId equals warehouse.Id
-                       join lot in dbContext.InventoryLots.AsNoTracking() on balance.LotId equals lot.Id into lots
-                       from lot in lots.DefaultIfEmpty()
-                       select new
-                       {
-                           balance,
-                           product,
-                           warehouse,
-                           lot,
-                           ReservedQuantity = dbContext.InventoryReservations.AsNoTracking()
-                               .Where(reservation =>
-                                    reservation.ProductId == balance.ProductId &&
-                                    reservation.WarehouseId == balance.WarehouseId &&
-                                    reservation.LotId == balance.LotId &&
-                                    reservation.Status == InventoryReservationStatus.Active)
-                               .Select(reservation => (decimal?)reservation.QuantityInBaseUnit)
-                               .Sum() ?? 0m
-                       };
+        var today = DateOnly.FromDateTime(UtcNow());
+        var rows = from balance in dbContext.InventoryBalances.AsNoTracking()
+                   join product in dbContext.Products.AsNoTracking() on balance.ProductId equals product.Id
+                   join warehouse in dbContext.Warehouses.AsNoTracking() on balance.WarehouseId equals warehouse.Id
+                   join lot in dbContext.InventoryLots.AsNoTracking() on balance.LotId equals lot.Id into lots
+                   from lot in lots.DefaultIfEmpty()
+                   select new OverviewRow { Balance = balance, Product = product, Warehouse = warehouse, Lot = lot };
 
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var search = query.Search.Trim().ToUpperInvariant();
-            balances = balances.Where(item =>
-                item.product.Sku.ToUpper().Contains(search) ||
-                item.product.Name.ToUpper().Contains(search));
+            var matchLotNumber = query.View == InventoryOverviewView.Lot;
+            rows = rows.Where(item =>
+                item.Product.Sku.ToUpper().Contains(search) ||
+                item.Product.Name.ToUpper().Contains(search) ||
+                (matchLotNumber && item.Lot != null && item.Lot.Number.ToUpper().Contains(search)));
         }
 
         if (query.WarehouseId is { } warehouseId)
         {
-            balances = balances.Where(item => item.warehouse.Id == warehouseId);
+            rows = rows.Where(item => item.Warehouse.Id == warehouseId);
+        }
+
+        if (query.ProductId is { } productId)
+        {
+            rows = rows.Where(item => item.Product.Id == productId);
         }
 
         if (query.CategoryId is { } categoryId)
         {
-            balances = balances.Where(item => item.product.CategoryId == categoryId);
+            rows = rows.Where(item => item.Product.CategoryId == categoryId);
         }
 
         if (query.IsActive is { } isActive)
         {
-            balances = balances.Where(item => item.product.IsActive == isActive);
+            rows = rows.Where(item => item.Product.IsActive == isActive);
         }
 
-        var totalCount = await balances.CountAsync(cancellationToken);
-        var items = await balances
-            .OrderBy(item => item.product.Sku)
-            .ThenBy(item => item.warehouse.Code)
+        return query.View == InventoryOverviewView.Lot
+            ? GetLotOverviewAsync(rows, query, today, cancellationToken)
+            : GetProductOverviewAsync(rows, query, today, cancellationToken);
+    }
+
+    private async Task<PagedResult<InventoryOverviewItemResponse>> GetProductOverviewAsync(
+        IQueryable<OverviewRow> rows,
+        InventoryOverviewQuery query,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var products = rows
+            .GroupBy(item => new
+            {
+                ProductId = item.Product.Id,
+                item.Product.Sku,
+                item.Product.Name,
+                item.Product.IsActive,
+                item.Product.BaseUnitOfMeasure,
+                WarehouseId = item.Warehouse.Id,
+                WarehouseCode = item.Warehouse.Code,
+                WarehouseName = item.Warehouse.Name
+            })
+            .Select(group => new
+            {
+                group.Key,
+                Quantity = group.Sum(item => item.Balance.Quantity),
+                ExpiredQuantity = group.Sum(item =>
+                    item.Lot != null && item.Lot.ExpiresOn < today ? item.Balance.Quantity : 0m),
+                LotCount = group.Count(item => item.Balance.LotId != null),
+                UpdatedAtUtc = group.Max(item => item.Balance.UpdatedAtUtc)
+            });
+
+        var totalCount = await products.CountAsync(cancellationToken);
+        var page = await products
+            .OrderBy(item => item.Key.Sku)
+            .ThenBy(item => item.Key.WarehouseCode)
             .Skip((query.Page - PaginationConstants.DefaultPage) * query.PageSize)
             .Take(query.PageSize)
-            .Select(item => new InventoryOverviewItemResponse(
-                item.product.Id,
-                item.product.Sku,
-                item.product.Name,
-                item.product.IsActive,
-                item.warehouse.Id,
-                item.warehouse.Code,
-                item.warehouse.Name,
-                item.balance.Quantity,
-                item.ReservedQuantity,
-                item.balance.Quantity > item.ReservedQuantity
-                    ? item.balance.Quantity - item.ReservedQuantity
-                    : 0m,
-                 item.product.BaseUnitOfMeasure,
-                 item.balance.LotId,
-                 item.lot == null ? null : item.lot.Number,
-                 item.balance.UpdatedAtUtc))
             .ToListAsync(cancellationToken);
 
+        // Reserved and available come from the same sellable-position rule as sales availability.
+        var positions = new Dictionary<(Guid ProductId, Guid WarehouseId), InventoryStockPosition>();
+        foreach (var warehouseGroup in page.GroupBy(item => item.Key.WarehouseId))
+        {
+            var warehousePositions = await inventoryStock.GetPositionsAsync(
+                warehouseGroup.Key,
+                warehouseGroup.Select(item => item.Key.ProductId).ToArray(),
+                cancellationToken);
+            foreach (var (productId, position) in warehousePositions)
+            {
+                positions[(productId, warehouseGroup.Key)] = position;
+            }
+        }
+
+        var items = page
+            .Select(item =>
+            {
+                var position = positions[(item.Key.ProductId, item.Key.WarehouseId)];
+                return new InventoryOverviewItemResponse(
+                    item.Key.ProductId,
+                    item.Key.Sku,
+                    item.Key.Name,
+                    item.Key.IsActive,
+                    item.Key.WarehouseId,
+                    item.Key.WarehouseCode,
+                    item.Key.WarehouseName,
+                    item.Quantity,
+                    position.ReservedQuantity,
+                    position.AvailableQuantity,
+                    item.Key.BaseUnitOfMeasure,
+                    null,
+                    null,
+                    item.UpdatedAtUtc,
+                    item.ExpiredQuantity,
+                    item.LotCount,
+                    null,
+                    null);
+            })
+            .ToList();
+
         return new PagedResult<InventoryOverviewItemResponse>(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private async Task<PagedResult<InventoryOverviewItemResponse>> GetLotOverviewAsync(
+        IQueryable<OverviewRow> rows,
+        InventoryOverviewQuery query,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var expiringSoonLimit = today.AddDays(InventoryLotRules.ExpiringSoonDays);
+        rows = query.ExpiryStatus switch
+        {
+            InventoryExpiryStatus.Expired => rows.Where(item => item.Lot != null && item.Lot.ExpiresOn < today),
+            InventoryExpiryStatus.ExpiringSoon => rows.Where(item =>
+                item.Lot != null && item.Lot.ExpiresOn >= today && item.Lot.ExpiresOn <= expiringSoonLimit),
+            InventoryExpiryStatus.Valid => rows.Where(item => item.Lot != null && item.Lot.ExpiresOn > expiringSoonLimit),
+            InventoryExpiryStatus.NoExpiry => rows.Where(item => item.Lot != null && item.Lot.ExpiresOn == null),
+            _ => rows
+        };
+
+        var balances = rows.Select(item => new
+        {
+            item.Balance,
+            item.Product,
+            item.Warehouse,
+            item.Lot,
+            IsExpired = item.Lot != null && item.Lot.ExpiresOn < today,
+            ReservedQuantity = dbContext.InventoryReservations.AsNoTracking()
+                .Where(reservation =>
+                    reservation.ProductId == item.Balance.ProductId &&
+                    reservation.WarehouseId == item.Balance.WarehouseId &&
+                    reservation.LotId == item.Balance.LotId &&
+                    reservation.Status == InventoryReservationStatus.Active)
+                .Select(reservation => (decimal?)reservation.QuantityInBaseUnit)
+                .Sum() ?? 0m
+        });
+
+        var totalCount = await balances.CountAsync(cancellationToken);
+        var page = await balances
+            .OrderBy(item => item.Product.Sku)
+            .ThenBy(item => item.Warehouse.Code)
+            .ThenBy(item => item.Lot == null || item.Lot.ExpiresOn == null)
+            .ThenBy(item => item.Lot == null ? null : item.Lot.ExpiresOn)
+            .ThenBy(item => item.Lot == null ? null : item.Lot.Number)
+            .Skip((query.Page - PaginationConstants.DefaultPage) * query.PageSize)
+            .Take(query.PageSize)
+            .ToListAsync(cancellationToken);
+
+        var items = page
+            .Select(item => new InventoryOverviewItemResponse(
+                item.Product.Id,
+                item.Product.Sku,
+                item.Product.Name,
+                item.Product.IsActive,
+                item.Warehouse.Id,
+                item.Warehouse.Code,
+                item.Warehouse.Name,
+                item.Balance.Quantity,
+                item.ReservedQuantity,
+                item.IsExpired ? 0m : Math.Max(0m, item.Balance.Quantity - item.ReservedQuantity),
+                item.Product.BaseUnitOfMeasure,
+                item.Balance.LotId,
+                item.Lot?.Number,
+                item.Balance.UpdatedAtUtc,
+                item.IsExpired ? item.Balance.Quantity : 0m,
+                null,
+                item.Lot?.ExpiresOn,
+                item.Lot is null ? null : InventoryLotRules.GetExpiryStatus(item.Lot.ExpiresOn, today)))
+            .ToList();
+
+        return new PagedResult<InventoryOverviewItemResponse>(items, query.Page, query.PageSize, totalCount);
+    }
+
+    private sealed class OverviewRow
+    {
+        public required InventoryBalance Balance { get; init; }
+        public required Product Product { get; init; }
+        public required WarehouseEntity Warehouse { get; init; }
+        public InventoryLot? Lot { get; init; }
     }
 
     public async Task<PagedResult<InventoryAllocationListItemResponse>> GetAllocationsAsync(
