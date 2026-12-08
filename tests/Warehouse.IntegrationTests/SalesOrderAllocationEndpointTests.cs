@@ -148,6 +148,59 @@ public sealed class SalesOrderAllocationEndpointTests(ProductApiFixture fixture)
         Assert.False(await db.InventoryMovements.AnyAsync(item => item.ProductId == source.ProductId));
     }
 
+    [Fact]
+    public async Task Released_allocation_can_be_allocated_again()
+    {
+        var source = await SeedAsync(5m);
+        var created = await CreateOrderAsync(source, 7m);
+        var submitted = await PatchVersionAsync(created.Id, "submit", created.Version);
+        var allocated = await PatchVersionAsync(submitted.Id, "allocate", submitted.Version);
+        var deallocated = await PatchVersionAsync(allocated.Id, "deallocate", allocated.Version);
+
+        var reallocated = await PatchVersionAsync(deallocated.Id, "allocate", deallocated.Version);
+
+        Assert.Equal(Warehouse.Domain.Sales.SalesOrderStatus.PartiallyAllocated, reallocated.Status);
+        var line = Assert.Single(reallocated.Lines);
+        Assert.Equal(5m, line.ReservedQuantityInBase);
+        Assert.Equal(2m, line.RemainingQuantityInBase);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WarehouseDbContext>();
+        var reservation = await db.InventoryReservations.SingleAsync(item => item.SalesOrderId == reallocated.Id);
+        Assert.Equal(InventoryReservationStatus.Active, reservation.Status);
+        Assert.Equal(5m, reservation.QuantityInBaseUnit);
+        Assert.Null(reservation.ReleasedAtUtc);
+        Assert.Null(reservation.ReleaseReason);
+    }
+
+    [Fact]
+    public async Task Allocation_cannot_reserve_stock_already_reserved_by_another_order()
+    {
+        var source = await SeedAsync(5m);
+        var first = await CreateOrderAsync(source, 5m);
+        var firstSubmitted = await PatchVersionAsync(first.Id, "submit", first.Version);
+        await PatchVersionAsync(firstSubmitted.Id, "allocate", firstSubmitted.Version);
+        var second = await CreateOrderAsync(source, 5m);
+        var secondSubmitted = await PatchVersionAsync(second.Id, "submit", second.Version);
+
+        var response = await fixture.Client.PatchAsJsonAsync(
+            $"/api/sales-orders/{secondSubmitted.Id}/allocate",
+            new { version = secondSubmitted.Version });
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        var problem = await response.Content.ReadFromJsonAsync<InventoryValidationProblem>();
+        Assert.Equal(ApiErrorCodes.SalesOrderAllocationUnavailable, problem!.Code);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<WarehouseDbContext>();
+        Assert.Equal(
+            5m,
+            await db.InventoryReservations
+                .Where(item => item.ProductId == source.ProductId && item.Status == InventoryReservationStatus.Active)
+                .SumAsync(item => item.QuantityInBaseUnit));
+        Assert.False(await db.InventoryReservations.AnyAsync(item => item.SalesOrderId == secondSubmitted.Id));
+    }
+
     private async Task<SeededSalesSource> SeedAsync(decimal onHandQuantity)
     {
         using var scope = fixture.Factory.Services.CreateScope();

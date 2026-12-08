@@ -126,9 +126,12 @@ public sealed class SalesOrderService(
             var actor = currentUser.UserId ?? throw new SalesOrderFieldValidationException("OwnerUserId", ApiErrorCodes.ValidationRequired, "An authenticated sales owner is required.");
             var now = UtcNow();
             var productIds = order.Lines.Select(line => line.ProductId).Distinct().ToArray();
-            var activeReservations = await dbContext.InventoryReservations
-                .Where(reservation => reservation.SalesOrderId == order.Id && reservation.Status == InventoryReservationStatus.Active)
+            var lineReservations = await dbContext.InventoryReservations
+                .Where(reservation => reservation.SalesOrderId == order.Id)
                 .ToDictionaryAsync(reservation => reservation.SalesOrderLineId, token);
+            var activeReservations = lineReservations.Values
+                .Where(reservation => reservation.Status == InventoryReservationStatus.Active)
+                .ToDictionary(reservation => reservation.SalesOrderLineId);
             var reservedByProduct = await dbContext.InventoryReservations.AsNoTracking()
                 .Where(reservation => reservation.WarehouseId == order.FulfillmentWarehouseId && productIds.Contains(reservation.ProductId) && reservation.Status == InventoryReservationStatus.Active)
                 .GroupBy(reservation => reservation.ProductId)
@@ -143,21 +146,28 @@ public sealed class SalesOrderService(
             {
                 var alreadyReserved = activeReservations.GetValueOrDefault(line.Id)?.QuantityInBaseUnit ?? 0m;
                 var remaining = line.QuantityInBaseUnit - alreadyReserved;
-                var available = Math.Max(0m, balances.GetValueOrDefault(line.ProductId)?.Quantity ?? 0m - reservedByProduct.GetValueOrDefault(line.ProductId));
+                var onHand = balances.GetValueOrDefault(line.ProductId)?.Quantity ?? 0m;
+                var available = Math.Max(0m, onHand - reservedByProduct.GetValueOrDefault(line.ProductId));
                 var quantityToReserve = Math.Min(remaining, available);
                 if (quantityToReserve <= 0m) continue;
 
-                var reservation = activeReservations.GetValueOrDefault(line.Id);
+                var reservation = lineReservations.GetValueOrDefault(line.Id);
                 if (reservation is null)
                 {
                     reservation = InventoryReservation.Create(order.Id, line.Id, line.ProductId, order.FulfillmentWarehouseId, quantityToReserve, now, actor);
                     dbContext.InventoryReservations.Add(reservation);
-                    activeReservations.Add(line.Id, reservation);
+                    lineReservations.Add(line.Id, reservation);
+                }
+                else if (reservation.Status == InventoryReservationStatus.Released)
+                {
+                    reservation.Reactivate(quantityToReserve, now, actor);
                 }
                 else
                 {
                     reservation.Increase(quantityToReserve, now, actor);
                 }
+
+                activeReservations[line.Id] = reservation;
 
                 balances[line.ProductId].RecordReservationChange(now, actor);
                 reservedByProduct[line.ProductId] = reservedByProduct.GetValueOrDefault(line.ProductId) + quantityToReserve;

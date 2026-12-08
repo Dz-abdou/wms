@@ -60,6 +60,20 @@ public sealed class InventoryReservation : PersistentEntity
         SetUpdatedByUser(RequireId(actorUserId, nameof(actorUserId)));
     }
 
+    public void Reactivate(decimal quantityInBaseUnit, DateTime allocatedAtUtc, Guid actorUserId)
+    {
+        if (Status != InventoryReservationStatus.Released)
+            throw new InvalidOperationException("Only released reservations can be reactivated.");
+        QuantityInBaseUnit = RequirePositive(quantityInBaseUnit, nameof(quantityInBaseUnit));
+        EnsureUtc(allocatedAtUtc, nameof(allocatedAtUtc));
+        Status = InventoryReservationStatus.Active;
+        AllocatedAtUtc = allocatedAtUtc;
+        ReleasedAtUtc = null;
+        ReleaseReason = null;
+        UpdatedAtUtc = allocatedAtUtc;
+        SetUpdatedByUser(RequireId(actorUserId, nameof(actorUserId)));
+    }
+
     public void Release(string? reason, DateTime releasedAtUtc, Guid actorUserId)
     {
         EnsureActive();
