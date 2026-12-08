@@ -16,6 +16,7 @@ public sealed class InventoryReservation : PersistentEntity
         Guid salesOrderLineId,
         Guid productId,
         Guid warehouseId,
+        Guid? lotId,
         decimal quantityInBaseUnit,
         InventoryReservationStatus status,
         DateTime allocatedAtUtc,
@@ -31,6 +32,7 @@ public sealed class InventoryReservation : PersistentEntity
         SalesOrderLineId = RequireId(salesOrderLineId, nameof(salesOrderLineId));
         ProductId = RequireId(productId, nameof(productId));
         WarehouseId = RequireId(warehouseId, nameof(warehouseId));
+        LotId = lotId;
         QuantityInBaseUnit = RequirePositive(quantityInBaseUnit, nameof(quantityInBaseUnit));
         Status = status;
         AllocatedAtUtc = allocatedAtUtc;
@@ -42,14 +44,18 @@ public sealed class InventoryReservation : PersistentEntity
     public Guid SalesOrderLineId { get; private set; }
     public Guid ProductId { get; private set; }
     public Guid WarehouseId { get; private set; }
+    public Guid? LotId { get; private set; }
     public decimal QuantityInBaseUnit { get; private set; }
     public InventoryReservationStatus Status { get; private set; }
     public DateTime AllocatedAtUtc { get; private set; }
     public DateTime? ReleasedAtUtc { get; private set; }
     public string? ReleaseReason { get; private set; }
 
+    public static InventoryReservation Create(Guid salesOrderId, Guid salesOrderLineId, Guid productId, Guid warehouseId, Guid? lotId, decimal quantityInBaseUnit, DateTime allocatedAtUtc, Guid actorUserId) =>
+        new(Guid.NewGuid(), salesOrderId, salesOrderLineId, productId, warehouseId, lotId, quantityInBaseUnit, InventoryReservationStatus.Active, allocatedAtUtc, null, null, allocatedAtUtc, allocatedAtUtc, RequireId(actorUserId, nameof(actorUserId)), actorUserId);
+
     public static InventoryReservation Create(Guid salesOrderId, Guid salesOrderLineId, Guid productId, Guid warehouseId, decimal quantityInBaseUnit, DateTime allocatedAtUtc, Guid actorUserId) =>
-        new(Guid.NewGuid(), salesOrderId, salesOrderLineId, productId, warehouseId, quantityInBaseUnit, InventoryReservationStatus.Active, allocatedAtUtc, null, null, allocatedAtUtc, allocatedAtUtc, RequireId(actorUserId, nameof(actorUserId)), actorUserId);
+        Create(salesOrderId, salesOrderLineId, productId, warehouseId, null, quantityInBaseUnit, allocatedAtUtc, actorUserId);
 
     public void Increase(decimal quantityInBaseUnit, DateTime changedAtUtc, Guid actorUserId)
     {

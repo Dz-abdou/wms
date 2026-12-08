@@ -8,6 +8,7 @@ public sealed class InventoryBalance : PersistentEntity
         Guid id,
         Guid productId,
         Guid warehouseId,
+        Guid? lotId,
         decimal quantity,
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
@@ -17,12 +18,15 @@ public sealed class InventoryBalance : PersistentEntity
     {
         ProductId = productId;
         WarehouseId = warehouseId;
+        LotId = lotId;
         Quantity = quantity;
     }
 
     public Guid ProductId { get; private set; }
 
     public Guid WarehouseId { get; private set; }
+
+    public Guid? LotId { get; private set; }
 
     public decimal Quantity { get; private set; }
 
@@ -32,6 +36,14 @@ public sealed class InventoryBalance : PersistentEntity
         Guid productId,
         Guid warehouseId,
         DateTime createdAtUtc,
+        Guid? actorUserId = null) =>
+        Create(productId, warehouseId, null, createdAtUtc, actorUserId);
+
+    public static InventoryBalance Create(
+        Guid productId,
+        Guid warehouseId,
+        Guid? lotId,
+        DateTime createdAtUtc,
         Guid? actorUserId = null)
     {
         EnsureValidIdentity(productId, nameof(productId));
@@ -39,7 +51,7 @@ public sealed class InventoryBalance : PersistentEntity
         EnsureUtc(createdAtUtc, nameof(createdAtUtc));
 
         return new InventoryBalance(
-            Guid.NewGuid(), productId, warehouseId, 0m, createdAtUtc, createdAtUtc, actorUserId, actorUserId);
+            Guid.NewGuid(), productId, warehouseId, lotId, 0m, createdAtUtc, createdAtUtc, actorUserId, actorUserId);
     }
 
     public void ApplyAdjustment(decimal quantityDelta, DateTime changedAtUtc, Guid? actorUserId = null)

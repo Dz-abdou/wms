@@ -13,6 +13,7 @@ public sealed class Product : PersistentEntity
         string? description,
         string baseUnitOfMeasure,
         Guid? categoryId,
+        LotControlMode lotControlMode,
         bool isActive,
         DateTime createdAtUtc,
         DateTime updatedAtUtc,
@@ -25,6 +26,7 @@ public sealed class Product : PersistentEntity
         Description = description;
         BaseUnitOfMeasure = baseUnitOfMeasure;
         CategoryId = categoryId;
+        LotControlMode = lotControlMode;
         IsActive = isActive;
     }
 
@@ -33,6 +35,7 @@ public sealed class Product : PersistentEntity
     public string? Description { get; private set; }
     public string BaseUnitOfMeasure { get; private set; } = null!;
     public Guid? CategoryId { get; private set; }
+    public LotControlMode LotControlMode { get; private set; }
     public IReadOnlyCollection<ProductUnitConversion> UnitConversions => unitConversions;
     public ProductMeasurements? Measurements { get; private set; }
     public bool IsActive { get; private set; }
@@ -49,7 +52,8 @@ public sealed class Product : PersistentEntity
         ProductMeasurements? measurements,
         DateTime createdAtUtc,
         Guid? actorUserId = null,
-        Guid? categoryId = null)
+        Guid? categoryId = null,
+        LotControlMode lotControlMode = LotControlMode.None)
     {
         EnsureUtc(createdAtUtc, nameof(createdAtUtc));
         var product = new Product(
@@ -59,6 +63,7 @@ public sealed class Product : PersistentEntity
             NormalizeDescription(description),
             ProductUnitOfMeasure.NormalizeBaseUnitOfMeasure(baseUnitOfMeasure),
             categoryId,
+            lotControlMode,
             true,
             createdAtUtc,
             createdAtUtc,
@@ -81,7 +86,8 @@ public sealed class Product : PersistentEntity
             Measurements,
             updatedAtUtc,
             actorUserId,
-            CategoryId);
+            CategoryId,
+            LotControlMode);
 
     public void Update(
         string? sku,
@@ -92,7 +98,8 @@ public sealed class Product : PersistentEntity
         ProductMeasurements? measurements,
         DateTime updatedAtUtc,
         Guid? actorUserId = null,
-        Guid? categoryId = null)
+        Guid? categoryId = null,
+        LotControlMode lotControlMode = LotControlMode.None)
     {
         EnsureUtc(updatedAtUtc, nameof(updatedAtUtc));
         var normalizedSku = NormalizeSku(sku);
@@ -102,7 +109,7 @@ public sealed class Product : PersistentEntity
         var normalizedConversions = NormalizeConversions(normalizedBaseUnit, unitConversionDefinitions);
 
         if (Sku == normalizedSku && Name == normalizedName && Description == normalizedDescription &&
-            BaseUnitOfMeasure == normalizedBaseUnit && CategoryId == categoryId && HasSameConversions(normalizedConversions) &&
+            BaseUnitOfMeasure == normalizedBaseUnit && CategoryId == categoryId && LotControlMode == lotControlMode && HasSameConversions(normalizedConversions) &&
             (Measurements?.IsSameAs(measurements) ?? measurements is null))
         {
             return;
@@ -113,6 +120,7 @@ public sealed class Product : PersistentEntity
         Description = normalizedDescription;
         BaseUnitOfMeasure = normalizedBaseUnit;
         CategoryId = categoryId;
+        LotControlMode = lotControlMode;
         ReplaceConversions(normalizedConversions);
         Measurements = measurements;
         UpdatedAtUtc = updatedAtUtc;

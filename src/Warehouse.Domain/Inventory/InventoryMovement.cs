@@ -13,6 +13,7 @@ public sealed class InventoryMovement : PersistentEntity
         Guid? inventoryTransferId,
         Guid productId,
         Guid warehouseId,
+        Guid? lotId,
         InventoryMovementType type,
         string unitOfMeasure,
         decimal quantityDeltaInUnit,
@@ -31,6 +32,7 @@ public sealed class InventoryMovement : PersistentEntity
         InventoryTransferId = inventoryTransferId;
         ProductId = productId;
         WarehouseId = warehouseId;
+        LotId = lotId;
         Type = type;
         UnitOfMeasure = unitOfMeasure;
         QuantityDeltaInUnit = quantityDeltaInUnit;
@@ -50,6 +52,8 @@ public sealed class InventoryMovement : PersistentEntity
     public Guid? InventoryTransferId { get; private set; }
 
     public Guid WarehouseId { get; private set; }
+
+    public Guid? LotId { get; private set; }
 
     public InventoryMovementType Type { get; private set; }
 
@@ -73,7 +77,8 @@ public sealed class InventoryMovement : PersistentEntity
         DateTime createdAtUtc,
         Guid? actorUserId = null,
         Guid? inventoryAdjustmentId = null,
-        int? lineNumber = null)
+        int? lineNumber = null,
+        Guid? lotId = null)
     {
         if (quantityDeltaInUnit == 0m || quantityDelta == 0m)
         {
@@ -100,6 +105,7 @@ public sealed class InventoryMovement : PersistentEntity
             null,
             productId,
             warehouseId,
+            lotId,
             quantityDelta > 0m ? InventoryMovementType.ManualIncrease : InventoryMovementType.ManualDecrease,
             normalizedUnitOfMeasure,
             quantityDeltaInUnit,
@@ -121,7 +127,8 @@ public sealed class InventoryMovement : PersistentEntity
         decimal quantityReceivedInBaseUnit,
         decimal balanceAfter,
         DateTime receivedAtUtc,
-        Guid? actorUserId = null)
+        Guid? actorUserId = null,
+        Guid? lotId = null)
     {
         if (goodsReceiptId == Guid.Empty || quantityReceivedInUnit <= 0m || quantityReceivedInBaseUnit <= 0m)
             throw new ArgumentOutOfRangeException(nameof(quantityReceivedInUnit));
@@ -134,6 +141,7 @@ public sealed class InventoryMovement : PersistentEntity
             null,
             productId,
             warehouseId,
+            lotId,
             InventoryMovementType.GoodsReceipt,
             ProductUnitOfMeasure.NormalizeUnitOfMeasure(unitOfMeasure),
             quantityReceivedInUnit,
@@ -155,7 +163,8 @@ public sealed class InventoryMovement : PersistentEntity
         decimal quantityDelta,
         decimal balanceAfter,
         DateTime countedAtUtc,
-        Guid? actorUserId = null)
+        Guid? actorUserId = null,
+        Guid? lotId = null)
     {
         if (cycleCountId == Guid.Empty || quantityDeltaInUnit == 0m || quantityDelta == 0m)
         {
@@ -175,6 +184,7 @@ public sealed class InventoryMovement : PersistentEntity
             null,
             productId,
             warehouseId,
+            lotId,
             quantityDelta > 0m
                 ? InventoryMovementType.CycleCountIncrease
                 : InventoryMovementType.CycleCountDecrease,
@@ -198,7 +208,8 @@ public sealed class InventoryMovement : PersistentEntity
         decimal quantityInBaseUnit,
         decimal balanceAfter,
         DateTime transferredAtUtc,
-        Guid? actorUserId = null) =>
+        Guid? actorUserId = null,
+        Guid? lotId = null) =>
         CreateTransferMovement(
             inventoryTransferId,
             productId,
@@ -209,6 +220,7 @@ public sealed class InventoryMovement : PersistentEntity
             balanceAfter,
             transferredAtUtc,
             actorUserId,
+            lotId,
             InventoryMovementType.TransferOut);
 
     public static InventoryMovement CreateTransferIn(
@@ -220,7 +232,8 @@ public sealed class InventoryMovement : PersistentEntity
         decimal quantityInBaseUnit,
         decimal balanceAfter,
         DateTime transferredAtUtc,
-        Guid? actorUserId = null) =>
+        Guid? actorUserId = null,
+        Guid? lotId = null) =>
         CreateTransferMovement(
             inventoryTransferId,
             productId,
@@ -231,6 +244,7 @@ public sealed class InventoryMovement : PersistentEntity
             balanceAfter,
             transferredAtUtc,
             actorUserId,
+            lotId,
             InventoryMovementType.TransferIn);
 
     private static InventoryMovement CreateTransferMovement(
@@ -243,6 +257,7 @@ public sealed class InventoryMovement : PersistentEntity
         decimal balanceAfter,
         DateTime transferredAtUtc,
         Guid? actorUserId,
+        Guid? lotId,
         InventoryMovementType type)
     {
         if (inventoryTransferId == Guid.Empty || quantityDeltaInUnit == 0m || quantityDelta == 0m)
@@ -263,6 +278,7 @@ public sealed class InventoryMovement : PersistentEntity
             inventoryTransferId,
             productId,
             warehouseId,
+            lotId,
             type,
             ProductUnitOfMeasure.NormalizeUnitOfMeasure(unitOfMeasure),
             quantityDeltaInUnit,
