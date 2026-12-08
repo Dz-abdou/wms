@@ -73,6 +73,7 @@ Every authenticated screen must use the shared application layout and one of the
 - Every list must deliberately name only manager-relevant searchable fields and filters: search covers its primary identifiers, while columns expose compact filters only for meaningful status, relationship, type, currency, or date decisions. Do not add a filter merely because a column exists.
 - Keep navigation grouped by business area. It must remain usable at narrower widths; future items extend the group rather than adding a new ungrouped top-level action.
 - Shared theme tokens own common colour, spacing, typography, border, and responsive layout decisions. Feature CSS may only cover behaviour that is genuinely feature-specific.
+- A form that fails validation must bring its first invalid field into view and focus it, including a field in a table column hidden behind horizontal scroll. This applies to client-side rules and to server field errors. It is enforced centrally by the application form configuration and the shared server-field-error helper; a feature must not disable it or display server field errors through another path.
 - Every create and edit operation opens its own route-level page, including master data and administration records. Do not use a modal as a substitute for a create/edit page.
 - A feature specification must name the page type, return target, action hierarchy, table/filter states, and any responsive behaviour before UI implementation begins. Frontend tests cover the shared behaviour when a new page type or interaction is introduced.
 
