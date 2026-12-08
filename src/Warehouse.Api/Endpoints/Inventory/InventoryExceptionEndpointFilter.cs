@@ -29,6 +29,18 @@ public sealed class InventoryExceptionEndpointFilter : IEndpointFilter
         {
             return Problem(StatusCodes.Status400BadRequest, "Invalid unit of measure.", exception.Message, ApiErrorCodes.InventoryInvalidUnitOfMeasure);
         }
+        catch (InventoryLotValidationException exception)
+        {
+            return Results.ValidationProblem(
+                errors: new Dictionary<string, string[]> { [exception.PropertyName] = [exception.Message] },
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                title: "Inventory lot data is invalid.",
+                extensions: new Dictionary<string, object?>
+                {
+                    ["code"] = exception.ErrorCode,
+                    ["errorCodes"] = new Dictionary<string, string[]> { [exception.PropertyName] = [exception.ErrorCode] }
+                });
+        }
 
         catch (InventoryWarehouseNotFoundException exception)
         {

@@ -1,4 +1,6 @@
+using System.Text.Json.Serialization;
 using Warehouse.Application.Common.Pagination;
+using Warehouse.Domain.Products;
 
 namespace Warehouse.Application.Products;
 
@@ -30,7 +32,8 @@ public sealed record ProductInput(
     string? BaseUnitOfMeasure = "EA",
     IReadOnlyCollection<ProductUnitConversionInput>? UnitConversions = null,
     ProductMeasurementsInput? Measurements = null,
-    Guid? CategoryId = null);
+    Guid? CategoryId = null,
+    LotControlMode LotControlMode = LotControlMode.None);
 
 public sealed record SetProductStatusRequest(bool IsActive);
 
@@ -59,5 +62,7 @@ public sealed record ProductResponse(
     ProductMeasurementsResponse? Measurements,
     bool IsActive,
     Guid? CategoryId,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))]
+    LotControlMode LotControlMode,
     DateTime CreatedAtUtc,
     DateTime UpdatedAtUtc);

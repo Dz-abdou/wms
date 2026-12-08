@@ -96,6 +96,10 @@ public static class ApiErrorCodes
     public const string InventoryCycleCountStaleBalance = "inventory.cycle_count_stale_balance";
     public const string InventoryTransferNotFound = "inventory.transfer_not_found";
     public const string InventoryTransferStaleBalance = "inventory.transfer_stale_balance";
+    public const string InventoryLotRequired = "inventory.lot_required";
+    public const string InventoryLotExpiryRequired = "inventory.lot_expiry_required";
+    public const string InventoryLotUnavailable = "inventory.lot_unavailable";
+    public const string InventoryLotNotAllowed = "inventory.lot_not_allowed";
 
     #endregion
 

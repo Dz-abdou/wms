@@ -9,6 +9,13 @@ public sealed class InventoryWarehouseNotFoundException(Guid warehouseId)
 public sealed class InventoryInvalidUnitOfMeasureException(Guid productId, string? unitOfMeasure)
     : Exception($"Unit of measure '{unitOfMeasure}' is not valid for product '{productId}'.");
 
+public sealed class InventoryLotValidationException(string propertyName, string errorCode, string message)
+    : Exception(message)
+{
+    public string PropertyName { get; } = propertyName;
+    public string ErrorCode { get; } = errorCode;
+}
+
 public sealed class InsufficientInventoryException(
     int lineIndex,
     Guid productId,
