@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "../../api/apiClient";
 import { i18n } from "../../i18n/i18n";
 import { applyServerFieldErrors } from "../../errors/serverFieldErrors";
+import { fieldErrorScrollOptions } from "../../forms/formErrorVisibility";
 
 describe("applyServerFieldErrors", () => {
   beforeEach(async () => {
@@ -11,7 +12,7 @@ describe("applyServerFieldErrors", () => {
 
   it("maps an insufficient-stock response to the exact quantity cell", () => {
     const setFields = vi.fn();
-    const form = { setFields } as unknown as FormInstance;
+    const form = { setFields, scrollToField: vi.fn() } as unknown as FormInstance;
     const error = new ApiError(422, {
       code: "inventory.insufficient_stock",
       errors: { "Lines[0].Quantity": ["diagnostic only"] },
@@ -51,7 +52,7 @@ describe("applyServerFieldErrors", () => {
 
   it("maps a stale transfer response to the available-source cell", () => {
     const setFields = vi.fn();
-    const form = { setFields } as unknown as FormInstance;
+    const form = { setFields, scrollToField: vi.fn() } as unknown as FormInstance;
     const error = new ApiError(422, {
       code: "inventory.transfer_stale_balance",
       errors: {
@@ -87,5 +88,55 @@ describe("applyServerFieldErrors", () => {
         ],
       },
     ]);
+  });
+
+  it("scrolls to the first field that received a server error", () => {
+    const scrollToField = vi.fn();
+    const form = {
+      setFields: vi.fn(),
+      scrollToField,
+    } as unknown as FormInstance;
+    const error = new ApiError(422, {
+      code: "validation.failed",
+      errors: {
+        "Lines[2].Quantity": ["diagnostic only"],
+        "Lines[3].Quantity": ["diagnostic only"],
+      },
+      errorCodes: {
+        "Lines[2].Quantity": ["validation.required"],
+        "Lines[3].Quantity": ["validation.required"],
+      },
+    });
+
+    applyServerFieldErrors(
+      form,
+      error,
+      i18n.t.bind(i18n),
+      "errors.validationFailed",
+    );
+
+    expect(scrollToField).toHaveBeenCalledTimes(1);
+    expect(scrollToField).toHaveBeenCalledWith(
+      ["lines", 2, "quantity"],
+      fieldErrorScrollOptions,
+    );
+  });
+
+  it("does not scroll when the error has no field errors", () => {
+    const scrollToField = vi.fn();
+    const form = {
+      setFields: vi.fn(),
+      scrollToField,
+    } as unknown as FormInstance;
+
+    const handled = applyServerFieldErrors(
+      form,
+      new ApiError(500, { code: "server.error" }),
+      i18n.t.bind(i18n),
+      "errors.validationFailed",
+    );
+
+    expect(handled).toBe(false);
+    expect(scrollToField).not.toHaveBeenCalled();
   });
 });

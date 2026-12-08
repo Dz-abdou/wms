@@ -74,6 +74,7 @@ import { ApplicationLayout } from "../layouts/ApplicationLayout";
 import { ApiFeedbackProvider } from "../shared/feedback/ApiFeedbackProvider";
 import { HomePage } from "../pages/home/HomePage";
 import { AppProviders } from "./AppProviders";
+import { applicationFormConfig } from "../shared/forms/formErrorVisibility";
 import { applicationTheme } from "./theme";
 
 export function App() {
@@ -82,7 +83,11 @@ export function App() {
     toAppLanguage(i18n.resolvedLanguage) === "fr" ? frFr : enUs;
 
   return (
-    <ConfigProvider locale={antdLocale} theme={applicationTheme}>
+    <ConfigProvider
+      form={applicationFormConfig}
+      locale={antdLocale}
+      theme={applicationTheme}
+    >
       <ApiFeedbackProvider>
         <AppProviders>
           <BrowserRouter>

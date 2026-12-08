@@ -1,6 +1,7 @@
 import type { FormInstance } from "antd";
 import type { TFunction } from "i18next";
 import { ApiError } from "../api/apiClient";
+import { fieldErrorScrollOptions } from "../forms/formErrorVisibility";
 import { getFieldErrorMessages } from "./problemDetails";
 
 type FieldName = string | number | Array<string | number>;
@@ -51,6 +52,7 @@ export function applyServerFieldErrors(
   }
 
   form.setFields(fields);
+  form.scrollToField(fields[0].name, fieldErrorScrollOptions);
   return true;
 }
 
