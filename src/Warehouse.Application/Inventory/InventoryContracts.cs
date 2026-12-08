@@ -83,7 +83,19 @@ public sealed record InventoryOverviewItemResponse(
     string BaseUnitOfMeasure,
     Guid? LotId,
     string? LotNumber,
-    DateTime UpdatedAtUtc);
+    DateTime UpdatedAtUtc,
+    decimal ExpiredQuantity,
+    int? LotCount,
+    DateOnly? LotExpiresOn,
+    [property: JsonConverter(typeof(JsonStringEnumConverter))]
+    InventoryExpiryStatus? ExpiryStatus);
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum InventoryOverviewView
+{
+    Product,
+    Lot
+}
 
 public sealed record InventoryAdjustmentResponse(
     Guid Id,
@@ -237,7 +249,10 @@ public sealed record InventoryOverviewQuery(
     string? Search = null,
     Guid? WarehouseId = null,
     Guid? CategoryId = null,
-    bool? IsActive = null) : IPagedRequest;
+    bool? IsActive = null,
+    InventoryOverviewView View = InventoryOverviewView.Product,
+    Guid? ProductId = null,
+    InventoryExpiryStatus? ExpiryStatus = null) : IPagedRequest;
 
 public sealed record InventoryAllocationListQuery(
     int Page = PaginationConstants.DefaultPage,
