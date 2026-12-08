@@ -24,6 +24,7 @@ public sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<In
         builder.Property(movement => movement.LineNumber);
         builder.Property(movement => movement.ProductId).HasColumnType("uuid").IsRequired();
         builder.Property(movement => movement.WarehouseId).HasColumnType("uuid").IsRequired();
+        builder.Property(movement => movement.LotId).HasColumnType("uuid");
         builder.Property(movement => movement.UnitOfMeasure).HasMaxLength(ProductUnitOfMeasure.MaxCodeLength).IsRequired();
         builder.Property(movement => movement.QuantityDeltaInUnit).HasPrecision(18, 3).IsRequired();
         builder.Property(movement => movement.Type).HasConversion<string>().HasMaxLength(32).IsRequired();
@@ -34,6 +35,7 @@ public sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<In
         builder.Property(movement => movement.CreatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.Property(movement => movement.UpdatedAtUtc).HasColumnType("timestamp with time zone").IsRequired();
         builder.HasIndex(movement => new { movement.ProductId, movement.WarehouseId, movement.CreatedAtUtc });
+        builder.HasIndex(movement => new { movement.ProductId, movement.WarehouseId, movement.LotId, movement.CreatedAtUtc });
         builder.HasIndex(movement => movement.InventoryAdjustmentId);
         builder.HasIndex(movement => new { movement.InventoryAdjustmentId, movement.LineNumber }).IsUnique();
         builder.HasIndex(movement => movement.GoodsReceiptId);
@@ -54,6 +56,10 @@ public sealed class InventoryMovementConfiguration : IEntityTypeConfiguration<In
         builder.HasOne<InventoryTransfer>()
             .WithMany()
             .HasForeignKey(movement => movement.InventoryTransferId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<InventoryLot>()
+            .WithMany()
+            .HasForeignKey(movement => movement.LotId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

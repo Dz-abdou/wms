@@ -29,6 +29,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(product => product.Sku).HasMaxLength(ProductRules.MaxSkuLength).IsRequired();
         builder.Property(product => product.Name).HasMaxLength(ProductRules.MaxNameLength).IsRequired();
         builder.Property(product => product.CategoryId).HasColumnType("uuid");
+        builder.Property(product => product.LotControlMode).HasConversion<int>().HasDefaultValue(LotControlMode.None).IsRequired();
         builder.Property(product => product.Description).HasMaxLength(ProductRules.MaxDescriptionLength);
         builder.Property(product => product.IsActive).HasDefaultValue(true).IsRequired();
         builder.OwnsMany(product => product.UnitConversions, conversion =>
