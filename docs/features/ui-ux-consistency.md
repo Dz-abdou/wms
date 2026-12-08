@@ -34,6 +34,7 @@ Make every completed authenticated screen feel like one predictable WMS applicat
 5. Operational ledgers are read-only; related document shortcuts are clearly named and do not imply direct movement creation.
 6. All user-visible UI and accessible labels remain translated in English and French.
 7. List search and filtering is server-side, applied before pagination, and limited to operationally meaningful fields.
+8. A failed form submission scrolls its first invalid field into view, both vertically and inside horizontally scrolled tables, and focuses it. This covers client-side validation and server field errors.
 
 ## Data Model Changes
 
@@ -51,6 +52,7 @@ None. Existing frontend routes and API contracts remain unchanged.
 - Shared link/button primitives with accessible Ant Design semantics.
 - A centralized route-return helper that preserves `pathname + search` from originating list pages.
 - Shared CSS/theme tokens and responsive navigation behaviour.
+- Application-wide form defaults (`applicationFormConfig` in `shared/forms/formErrorVisibility.ts`) set `scrollToFirstError` through `ConfigProvider`; `applyServerFieldErrors` scrolls to the first server field error with the same options.
 - Each list declares its search fields and allowed server filters; the shared layout serializes them to URL query state and never filters a loaded page in memory.
 - Existing screens migrate to the appropriate layout without duplicating headings, action placement, or generic states.
 

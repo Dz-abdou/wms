@@ -65,6 +65,7 @@
 - Support English and French from the first user-facing feature. All user-visible frontend text must use translation keys from JSON locale files; do not hardcode display text in components.
 - Display backend errors by translating their stable error codes locally. Backend messages are diagnostic fallbacks, not UI copy.
 - Forms must display server validation errors.
+- Forms must bring the first invalid field into view and focus it. Rely on the global form configuration and show server field errors only through `applyServerFieldErrors`; do not disable `scrollToFirstError`.
 - Keep business logic, API calls, and state orchestration out of presentation-only components; use feature hooks and API modules.
 - Centralize feature constants, query keys, endpoint paths, validation limits, and formatting helpers. Do not scatter magic values through pages or components.
 - Use strict TypeScript settings.
