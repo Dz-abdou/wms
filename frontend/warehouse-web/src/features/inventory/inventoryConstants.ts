@@ -1,3 +1,8 @@
+import type {
+  InventoryExpiryStatus,
+  InventoryOverviewView,
+} from "./api/inventoryTypes";
+
 export const inventoryApiPaths = {
   adjustments: "/api/inventory/adjustments",
   movements: "/api/inventory/movements",
@@ -39,6 +44,43 @@ export const inventoryRoutes = {
 } as const;
 
 export const inventoryPageSize = 100;
+
+export const overviewQueryKeys = {
+  view: "view",
+  productId: "productId",
+  warehouseId: "warehouseId",
+  expiryStatus: "expiryStatus",
+} as const;
+
+export const overviewViews = [
+  "Product",
+  "Lot",
+] as const satisfies readonly InventoryOverviewView[];
+export const defaultOverviewView: InventoryOverviewView = "Product";
+export const overviewPreservedKeys = [overviewQueryKeys.view] as const;
+
+export const expiryStatuses = [
+  "Expired",
+  "ExpiringSoon",
+  "Valid",
+  "NoExpiry",
+] as const satisfies readonly InventoryExpiryStatus[];
+
+export const expiryStatusColors: Record<InventoryExpiryStatus, string> = {
+  Expired: "red",
+  ExpiringSoon: "orange",
+  Valid: "green",
+  NoExpiry: "default",
+};
+
+export function overviewLotsRoute(productId: string, warehouseId: string) {
+  const parameters = new URLSearchParams({
+    [overviewQueryKeys.view]: "Lot",
+    [overviewQueryKeys.productId]: productId,
+    [overviewQueryKeys.warehouseId]: warehouseId,
+  });
+  return `${inventoryRoutes.overview}?${parameters}`;
+}
 
 export const fractionalBaseUnitCodes: ReadonlySet<string> = new Set([
   "KG",

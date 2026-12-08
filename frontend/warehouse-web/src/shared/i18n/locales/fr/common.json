@@ -805,6 +805,18 @@
     "recordAdjustment": "Enregistrer un ajustement",
     "view": "Voir",
     "viewHistory": "Voir l’historique",
+    "viewLots": "Voir les lots",
+    "overviewViews": {
+      "label": "Vue du stock",
+      "Product": "Par produit",
+      "Lot": "Par lot"
+    },
+    "expiryStatuses": {
+      "Expired": "Périmé",
+      "ExpiringSoon": "Bientôt périmé",
+      "Valid": "Valide",
+      "NoExpiry": "Sans péremption"
+    },
     "cancel": "Annuler",
     "adjust": "Appliquer l’ajustement",
     "addLine": "Ajouter une ligne",
@@ -826,7 +838,9 @@
       "status": "Statut du produit",
       "fromDate": "Date de début",
       "toDate": "Date de fin",
-      "documentSearch": "N° de document ou référence externe"
+      "documentSearch": "N° de document ou référence externe",
+      "lotSearch": "SKU, nom du produit ou lot",
+      "expiryStatus": "État de péremption"
     },
     "lines": "Lignes",
     "types": {
@@ -863,7 +877,11 @@
       "balanceAfter": "Stock après mouvement",
       "updated": "Dernière mise à jour",
       "created": "Créé le",
-      "actions": "Actions"
+      "actions": "Actions",
+      "expired": "Périmé",
+      "lots": "Lots",
+      "expiresOn": "Date de péremption",
+      "expiryStatus": "État de péremption"
     },
     "form": {
       "product": "Produit",

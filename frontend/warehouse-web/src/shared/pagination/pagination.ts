@@ -39,7 +39,14 @@ function parsePositiveInteger(
  * Keeps list pagination and feature filters in the URL so a refresh, shared
  * link, or return navigation preserves the exact server query.
  */
-export function useUrlListQuery() {
+export type UrlListQueryOptions = {
+  /** URL parameters that select a presentation (such as a view) rather than filter results; they survive Clear filters. */
+  preservedKeys?: readonly string[];
+};
+
+export function useUrlListQuery({
+  preservedKeys = [],
+}: UrlListQueryOptions = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const page = parsePositiveInteger(
     searchParams.get(pageParameter),
@@ -98,7 +105,10 @@ export function useUrlListQuery() {
   );
 
   const hasFilters = Array.from(searchParams.keys()).some(
-    (key) => key !== pageParameter && key !== pageSizeParameter,
+    (key) =>
+      key !== pageParameter &&
+      key !== pageSizeParameter &&
+      !preservedKeys.includes(key),
   );
 
   const clearFilters = useCallback(() => {
@@ -108,10 +118,16 @@ export function useUrlListQuery() {
       if (pageSize) {
         next.set(pageSizeParameter, pageSize);
       }
+      for (const key of preservedKeys) {
+        const value = current.get(key);
+        if (value) {
+          next.set(key, value);
+        }
+      }
 
       return next;
     });
-  }, [setSearchParams]);
+  }, [preservedKeys, setSearchParams]);
 
   return {
     page,

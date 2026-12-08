@@ -98,7 +98,16 @@ export type InventoryOverviewItem = {
   lotId: string | null;
   lotNumber: string | null;
   updatedAtUtc: string;
+  expiredQuantity: number;
+  lotCount: number | null;
+  lotExpiresOn: string | null;
+  expiryStatus: InventoryExpiryStatus | null;
 };
+
+export type InventoryOverviewView = "Product" | "Lot";
+
+export type InventoryExpiryStatus =
+  "NoExpiry" | "Valid" | "ExpiringSoon" | "Expired";
 
 export type InventoryMovement = {
   id: string;
@@ -162,6 +171,9 @@ export type InventoryOverviewQuery = {
   warehouseId?: string;
   categoryId?: string;
   isActive?: boolean;
+  view?: InventoryOverviewView;
+  productId?: string;
+  expiryStatus?: InventoryExpiryStatus;
 };
 
 export type PagedInventoryMovements = {
