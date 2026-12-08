@@ -26,4 +26,19 @@ public sealed class InventoryLotTests
 
         Assert.Equal(expiry, lot.ExpiresOn);
     }
+
+    [Theory]
+    [InlineData(null, InventoryExpiryStatus.NoExpiry)]
+    [InlineData(-1, InventoryExpiryStatus.Expired)]
+    [InlineData(0, InventoryExpiryStatus.ExpiringSoon)]
+    [InlineData(InventoryLotRules.ExpiringSoonDays, InventoryExpiryStatus.ExpiringSoon)]
+    [InlineData(InventoryLotRules.ExpiringSoonDays + 1, InventoryExpiryStatus.Valid)]
+    public void Expiry_status_follows_the_expiry_boundaries(int? daysFromToday, InventoryExpiryStatus expected)
+    {
+        var today = new DateOnly(2026, 8, 2);
+        DateOnly? expiresOn = daysFromToday is { } days ? today.AddDays(days) : null;
+
+        Assert.Equal(expected, InventoryLotRules.GetExpiryStatus(expiresOn, today));
+        Assert.Equal(expected == InventoryExpiryStatus.Expired, InventoryLotRules.IsExpired(expiresOn, today));
+    }
 }

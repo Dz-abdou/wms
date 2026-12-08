@@ -81,7 +81,28 @@ public sealed class InventoryLot : PersistentEntity
             : throw new ArgumentException("Timestamp must be UTC.", nameof(value));
 }
 
+public enum InventoryExpiryStatus
+{
+    NoExpiry,
+    Valid,
+    ExpiringSoon,
+    Expired
+}
+
 public static class InventoryLotRules
 {
     public const int MaxNumberLength = 100;
+    public const int ExpiringSoonDays = 30;
+
+    /// <summary>A lot is expired from the day after its expiry date; it is still usable on that date.</summary>
+    public static bool IsExpired(DateOnly? expiresOn, DateOnly today) => expiresOn < today;
+
+    public static InventoryExpiryStatus GetExpiryStatus(DateOnly? expiresOn, DateOnly today) =>
+        expiresOn switch
+        {
+            null => InventoryExpiryStatus.NoExpiry,
+            { } date when date < today => InventoryExpiryStatus.Expired,
+            { } date when date <= today.AddDays(ExpiringSoonDays) => InventoryExpiryStatus.ExpiringSoon,
+            _ => InventoryExpiryStatus.Valid
+        };
 }

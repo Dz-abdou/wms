@@ -31,7 +31,7 @@ public sealed record InventoryStockIssueRequest(
     Guid? ActorUserId,
     Guid? LotId = null);
 
-public sealed class InventoryStockService(IWarehouseDbContext dbContext)
+public sealed class InventoryStockService(IWarehouseDbContext dbContext, TimeProvider timeProvider)
 {
     public async Task<InventoryStockPosition> GetPositionAsync(
         Guid productId,
@@ -106,6 +106,10 @@ public sealed class InventoryStockService(IWarehouseDbContext dbContext)
             .ToList();
     }
 
+    /// <summary>
+    /// Sellable positions per product: expired lots contribute no available quantity, matching allocation.
+    /// Use <see cref="GetPositionAsync(Guid, Guid, CancellationToken)"/> for physical issue checks.
+    /// </summary>
     public async Task<IReadOnlyDictionary<Guid, InventoryStockPosition>> GetPositionsAsync(
         Guid warehouseId,
         IReadOnlyCollection<Guid> productIds,
@@ -117,38 +121,45 @@ public sealed class InventoryStockService(IWarehouseDbContext dbContext)
         }
 
         var distinctProductIds = productIds.Distinct().ToArray();
-        var balances = await dbContext.InventoryBalances.AsNoTracking()
-            .Where(balance => balance.WarehouseId == warehouseId && distinctProductIds.Contains(balance.ProductId))
-            .GroupBy(balance => balance.ProductId)
-            .Select(group => new
-            {
-                ProductId = group.Key,
-                Quantity = group.Sum(balance => balance.Quantity),
-                BalanceCount = group.Count(),
-                Version = group.Min(balance => balance.Version)
-            })
-            .ToDictionaryAsync(item => item.ProductId, cancellationToken);
-        var reservedByProduct = await dbContext.InventoryReservations.AsNoTracking()
+        var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
+        var balances = await (from balance in dbContext.InventoryBalances.AsNoTracking()
+                              join lot in dbContext.InventoryLots.AsNoTracking() on balance.LotId equals lot.Id into lots
+                              from lot in lots.DefaultIfEmpty()
+                              where balance.WarehouseId == warehouseId && distinctProductIds.Contains(balance.ProductId)
+                              select new
+                              {
+                                  balance.ProductId,
+                                  balance.LotId,
+                                  balance.Quantity,
+                                  balance.Version,
+                                  ExpiresOn = lot == null ? null : lot.ExpiresOn
+                              })
+            .ToListAsync(cancellationToken);
+        var reservedByBalance = await dbContext.InventoryReservations.AsNoTracking()
             .Where(reservation =>
                 reservation.WarehouseId == warehouseId &&
                 distinctProductIds.Contains(reservation.ProductId) &&
                 reservation.Status == InventoryReservationStatus.Active)
-            .GroupBy(reservation => reservation.ProductId)
-            .Select(group => new { ProductId = group.Key, Quantity = group.Sum(reservation => reservation.QuantityInBaseUnit) })
-            .ToDictionaryAsync(item => item.ProductId, item => item.Quantity, cancellationToken);
+            .GroupBy(reservation => new { reservation.ProductId, reservation.LotId })
+            .Select(group => new { group.Key.ProductId, group.Key.LotId, Quantity = group.Sum(reservation => reservation.QuantityInBaseUnit) })
+            .ToListAsync(cancellationToken);
+        var reservedByKey = reservedByBalance.ToDictionary(item => (item.ProductId, item.LotId), item => item.Quantity);
 
         return distinctProductIds.ToDictionary(
             productId => productId,
             productId =>
             {
-                var balance = balances.GetValueOrDefault(productId);
-                var onHandQuantity = balance?.Quantity ?? 0m;
-                var reservedQuantity = reservedByProduct.GetValueOrDefault(productId);
+                var productBalances = balances.Where(balance => balance.ProductId == productId).ToList();
+                var onHandQuantity = productBalances.Sum(balance => balance.Quantity);
+                var reservedQuantity = reservedByBalance.Where(item => item.ProductId == productId).Sum(item => item.Quantity);
+                var availableQuantity = productBalances
+                    .Where(balance => !InventoryLotRules.IsExpired(balance.ExpiresOn, today))
+                    .Sum(balance => Math.Max(0m, balance.Quantity - reservedByKey.GetValueOrDefault((productId, balance.LotId))));
                 return new InventoryStockPosition(
                     onHandQuantity,
                     reservedQuantity,
-                    Math.Max(0m, onHandQuantity - reservedQuantity),
-                    balance?.BalanceCount == 1 ? balance.Version : 0);
+                    availableQuantity,
+                    productBalances.Count == 1 ? productBalances[0].Version : 0);
             });
     }
 
